@@ -103,4 +103,4 @@ Soares, N., Fallenstein, B., Yudkowsky, E. and Armstrong, S. (2015) 'Corrigibili
 
 ## Rights
 
-Copyright (c) 2026 Alexander Sabine. The files are published to be read and run for checking. See the `LICENSE` file at the top of this repository.
+<img src="../../museum/img/ball.png" alt="" width="14" height="14"> 2026 Alexander Sabine. The files are published in the open, to be read, run and checked. See the `LICENSE` file at the top of this repository.
