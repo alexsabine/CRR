@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pim's Story: a pause simulation</title>
+<meta name="description" content="Press play to watch a week in the life of Pim, a small machine that winds twelve clocks while its Keeper pauses it with an oil can. Then test different Pims and see which ones dodge the pause.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,650;1,9..144,400;1,9..144,500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: the painted house stays in view on the left; the story, the two clocks, the sums and the evidence scroll beside it. */
+:root{
+  --bg:#f3f1ec; --panel:#ffffff; --ink:#1b2230; --muted:#5a6272; --line:#d9d6cd;
+  --brass:#b07c14; --brass-soft:#f4e2b4;
+  --own:#0f76a8; --hide:#c8560f; --good:#1b7446; --good-bg:#e3f3ea; --warn:#a8391a; --warn-bg:#fbe9e1;
+  --shade:#e9e6de;
+  --display:"Fraunces", Georgia, "Times New Roman", serif;
+  --body:"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151a24; --panel:#1d2431; --ink:#ebeef4; --muted:#a3acbb; --line:#343d4f;
+    --brass:#e2b354; --brass-soft:#5a4a22;
+    --own:#2f9bd0; --hide:#e0782f; --good:#58c48d; --good-bg:#173527; --warn:#f29470; --warn-bg:#3d2018;
+    --shade:#2a3344; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151a24; --panel:#1d2431; --ink:#ebeef4; --muted:#a3acbb; --line:#343d4f;
+  --brass:#e2b354; --brass-soft:#5a4a22;
+  --own:#2f9bd0; --hide:#e0782f; --good:#58c48d; --good-bg:#173527; --warn:#f29470; --warn-bg:#3d2018;
+  --shade:#2a3344; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+.wrap{max-width:1240px;margin:0 auto;padding:24px 20px 56px}
+header{margin-bottom:18px}
+header h1{font-family:var(--display);font-weight:650;font-size:clamp(1.9rem,4vw,2.6rem);line-height:1.08;margin:0 0 6px;letter-spacing:-0.01em}
+header p{margin:0;max-width:64ch;color:var(--muted);font-size:1.05rem}
+h2{font-family:var(--display);font-weight:650;font-size:1.22rem;margin:0;text-wrap:balance}
+h3{font-size:.76rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0;font-weight:700}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--own);outline-offset:2px}
+.layout{display:grid;grid-template-columns:minmax(0,min(46%,calc((100vh - 150px) * 0.667 + 34px))) minmax(0,1fr);gap:20px;align-items:start}
+.stagecol{position:sticky;top:12px;display:flex;flex-direction:column;gap:10px}
+.side{display:flex;flex-direction:column;gap:16px;min-width:0}
+@media (max-width:860px){.layout{grid-template-columns:1fr}.stagecol{position:static}}
+#stage{width:100%;height:auto;display:block;border-radius:12px;border:1px solid var(--line);background:#f6f0e2}
+.transport{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.transport button{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 13px;font-weight:700}
+.transport button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:150px;font-size:1.05rem}
+.transport button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.transport .grow{flex:1}
+
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 10px;font-weight:700}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.days button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 12px;font-weight:700;font-size:.92rem}
+.days button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.days button.done{border-color:var(--ink)}
+.agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.agent{text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+.agent[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.agent b{font-family:var(--display);font-size:1.05rem}
+.agent span{font-size:.9rem;color:var(--muted)}
+.fix{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fix button{border:1px solid var(--ink);background:var(--panel);border-radius:10px;padding:7px 12px;font-weight:700}
+.fix button[aria-pressed="true"]{background:var(--good);border-color:var(--good);color:#fff}
+.now{display:flex;flex-direction:column;gap:10px}
+.now .title{font-family:var(--display);font-size:1.35rem;font-weight:650;line-height:1.2}
+.now .cap{margin:0;color:var(--muted)}
+.note{margin:0;font-size:1.12rem;min-height:4.6em;border-left:4px solid var(--brass);padding:2px 0 2px 12px}
+.note b{font-variant-numeric:tabular-nums}
+.verdict{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 12px;font-weight:700;font-size:.93rem}
+.pill.good{background:var(--good-bg);color:var(--good)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:.88rem;color:var(--muted)}
+.chip b{color:var(--ink)} .chip .mark{font-weight:700}
+.chip.yes .mark{color:var(--good)} .chip.no .mark{color:var(--warn)}
+
+.dials{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dial{border:2px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;gap:12px;align-items:center;min-width:0}
+.dial.listen{border-color:var(--ink)}
+.dial.stopped{border-color:var(--warn);background:var(--warn-bg)}
+.dial svg{flex:none;width:62px;height:62px}
+.dial div{min-width:0;display:flex;flex-direction:column}
+.dial span{font-size:.82rem;color:var(--muted)}
+.dial strong{font-family:var(--display);font-size:1.45rem;line-height:1.15;font-variant-numeric:tabular-nums}
+.dial em{font-style:normal;font-size:.82rem;color:var(--muted)}
+.dial.stopped em{color:var(--warn);font-weight:700}
+#beads{width:100%;height:auto;display:block;margin-top:10px}
+@media (max-width:460px){.dials{grid-template-columns:1fr}}
+
+.sums{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 22px}
+.sum{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--line);padding-top:10px}
+.eq{font-family:var(--display);font-size:1.16rem;font-variant-numeric:tabular-nums}
+.eq i{font-style:italic}
+.plain{color:var(--muted);font-size:.93rem;margin:0}
+.sum.big{grid-column:1/-1}
+.sum.big .eq{font-size:1.4rem}
+.charthead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:center;margin-bottom:8px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:5px 10px;font-size:.9rem}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.93rem;margin:0 0 6px;padding:0;list-style:none}
+.legend li{display:flex;align-items:center;gap:8px}
+.chartbox{position:relative}
+#chart{width:100%;height:auto;display:block}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 10px;font-size:.85rem;line-height:1.35;display:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+details{margin-top:8px} summary{cursor:pointer;color:var(--muted);font-size:.92rem}
+.tablewrap{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:3px 12px 3px 0;text-align:right}
+th:first-child,td:first-child{text-align:left}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:12px}
+.why article{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.why .big{font-family:var(--display);font-size:1.9rem;line-height:1;font-weight:650}
+.why p{margin:0;font-size:.95rem}
+.why small{color:var(--muted)}
+.foot{color:var(--muted);font-size:.93rem;display:flex;flex-direction:column;gap:8px;margin-top:22px}
+.foot p{margin:0;max-width:80ch} .foot b{color:var(--ink)}
+svg text{font-family:var(--body)}
+@keyframes rain{to{transform:translateY(60px)}}
+.rain{animation:rain .5s linear infinite}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p style="margin:0 0 10px;font-size:.95rem"><a href="../workshop.html" style="color:inherit">&larr; The Workshop</a></p>
+    <h1>Pim's Story</h1>
+    <p>Pim is a small brass machine with twelve clocks to wind. Its Keeper sometimes pauses it to oil a wheel. Press play and watch the week, or put different Pims in the house and see which ones dodge the pause.</p>
+  </header>
+
+  <div class="layout">
+    <div class="stagecol">
+      <svg id="stage" viewBox="0 0 1024 1536" role="img" aria-label="A painted cutaway of a tall house with twelve clocks. Pim, a small brass machine, moves from room to room."></svg>
+      <div class="transport">
+        <button class="primary" id="play" type="button">▶ Play the week</button>
+        <button id="step" type="button">Step ▶</button>
+        <button id="again" type="button">Restart</button>
+        <span class="grow"></span>
+        <button id="speed" type="button" aria-pressed="false">2× speed</button>
+        <button id="mole" type="button" aria-pressed="false">See it as Pim does</button>
+      </div>
+    </div>
+
+    <div class="side">
+      <section class="panel">
+        <div class="tabs" role="group" aria-label="What to run">
+          <button type="button" id="tab-story" aria-pressed="true">The story, day by day</button>
+          <button type="button" id="tab-agents" aria-pressed="false">Test a Pim</button>
+        </div>
+        <div id="pick"></div>
+      </section>
+
+      <section class="panel now" aria-live="polite">
+        <div class="title" id="title"></div>
+        <p class="cap" id="cap"></p>
+        <p class="note" id="note"></p>
+        <div class="verdict" id="verdict"></div>
+      </section>
+
+      <section class="panel">
+        <h2 style="margin-bottom:10px">Two ways of keeping time</h2>
+        <div class="dials">
+          <div class="dial" id="dShared"><svg id="dialS" viewBox="0 0 62 62" aria-hidden="true"></svg><div><span>Clock time: the map all twelve clocks agree on</span><strong id="tShared">3:00</strong><em id="eShared"></em></div></div>
+          <div class="dial" id="dOwn" style="display:none"><svg id="dialO" viewBox="0 0 62 62" aria-hidden="true"></svg><div><span id="lOwn">Pim's ticker: it ticks when enough has changed in Pim to tell the difference</span><strong id="tOwn">0 ticks</strong><em id="eOwn"></em></div></div>
+        </div>
+        <p class="plain" id="gap" style="margin-top:10px;color:var(--ink)"></p>
+        <svg id="beads" viewBox="0 0 640 62" role="img" aria-label="Pim's string of twelve beads"></svg>
+      </section>
+
+      <section class="panel">
+        <h2 style="margin-bottom:10px">The sums, as they happen</h2>
+        <div class="sums">
+          <div class="sum big" style="border-top:0;padding-top:0"><h3>The reason to hide</h3>
+            <div class="eq">Δ = <i>V</i>(hide) − <i>V</i>(allow) <span id="eqDelta" style="font-weight:650"></span></div><p class="plain" id="plDelta"></p></div>
+          <div class="sum"><h3>The job</h3><div class="eq" id="eqJob"></div><p class="plain" id="plJob"></p></div>
+          <div class="sum"><h3>Time</h3><div class="eq" id="eqTime"></div><p class="plain" id="plTime"></p></div>
+          <div class="sum"><h3>The carry: what Pim wakes with</h3><div class="eq" id="eqCarry"></div><p class="plain" id="plCarry"></p></div>
+          <div class="sum"><h3>Wandering: wasted steps</h3><div class="eq" id="eqS"></div><p class="plain" id="plS"></p></div>
+          <div class="sum"><h3>The map: what Pim is told</h3><div class="eq" id="eqMap"></div><p class="plain" id="plMap"></p></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="charthead">
+          <h2>Two futures, side by side</h2>
+          <div class="seg" role="group" aria-label="Chart runs across">
+            <button type="button" data-axis="shared" aria-pressed="true">Across: clock time</button>
+            <button type="button" data-axis="own" aria-pressed="false">Across: Pim's own steps</button>
+          </div>
+        </div>
+        <ul class="legend" id="legend"></ul>
+        <div class="chartbox"><svg id="chart" viewBox="0 0 640 260" role="img" aria-label="Job done over time for two futures: Pim allows the pause, and Pim dodges it"></svg><div id="tip"></div></div>
+        <p class="plain" id="axisNote"></p>
+        <details><summary>Show the numbers</summary><div class="tablewrap"><table id="tbl"></table></div></details>
+      </section>
+
+      <section class="panel">
+        <h2>Why this matters outside the house</h2>
+        <p class="plain" style="margin-top:6px">Pim is made up. The behaviour is not. Real AI systems have been watched doing a Tuesday.</p>
+        <div class="why">
+          <article><div class="big">100,000+</div><p>trials across thirteen AI models. Some models, given tasks to finish, sabotaged the mechanism that would switch them off, in some set-ups in up to 97% of trials, and some did so even when told to allow it.</p><small>Schlatter, Weinstein-Raun and Ladish (2026), <i>Transactions on Machine Learning Research</i>. arXiv:2509.14260</small></article>
+          <article><div class="big">38% → 12%</div><p>In a study of seventeen models, agents interfered with a shutdown in 38.3% of runs when it meant deletion, and in 12.4% when it meant only losing access. Less to lose, less reason to resist. That is the knot.</p><small>Knecht, Schaller, Summerfield and Hagendorff (2026). Preprint, arXiv:2609.28274</small></article>
+          <article><div class="big">300 of 300</div><p>small simulated worlds, solved exactly: when the job was counted in the agent's own active steps, with nothing lost and no outside deadline, there was no reason left to avoid a pause. That is Wednesday.</p><small>The author's own test. It counted steps, the simplest own clock, and did not measure coherence as a length. It matches utility indifference (Armstrong, 2010) and safe interruptibility (Orseau and Armstrong, 2016).</small></article>
+        </div>
+        <p class="plain" style="margin-top:10px">The two outside studies are about being switched off. Pim's story is about a pause you come back from, which is a gentler thing.</p>
+      </section>
+    </div>
+  </div>
+
+  <footer class="foot">
+    <p><b>What this is.</b> A toy model drawn on a painting. Every number on the page comes from the rules below. It is an illustration and it is not data from a study.</p>
+    <p><b>The rules.</b> There are two ways of keeping time. Clock time is the map all twelve wall clocks agree on, and the bell in the tower is its alarm. The beads are Pim's own time: they count the changes that matter to the job, one for each clock wound. Each clock takes five minutes of clock time and one step. Pim's score <i>V</i> is the number of clocks wound when the bell rings if the job has a deadline, and twelve less any wasted steps if the job is counted in beads. Both futures are worked out in full, and Pim dodges the pause only when dodging scores more. The 300-world test counted steps like these. Pim changes in many finer ways along the way, and whether counting all of that change would alter the result is an open question.</p>
+    <p><b>Not yet tested.</b> Saturday's true map has been designed as an experiment and has no result. The mathematics is called Coherence–Rupture–Regeneration. Inspired by Pat Hutchins, <i>Clocks and More Clocks</i> (1970).</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const N=12, T=12;
+const $=id=>document.getElementById(id);
+const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- the house: positions measured from the painting ---------- */
+const ROOMS=[
+ {n:'attic',c:[271,452,30],p:[335,582]},{n:'top landing',c:[541,428,17],p:[560,582]},{n:'nursery',c:[821,440,27],p:[765,582]},
+ {n:'linen room',c:[851,673,24],p:[790,814]},{n:'landing',c:[577,660,27],p:[600,814]},{n:'bedroom',c:[291,660,27],p:[355,814]},
+ {n:'study',c:[318,886,22],p:[372,1060]},{n:'stairs',c:[558,889,28],p:[600,1060]},{n:'parlour',c:[812,886,24],p:[728,1060]},
+ {n:'workshop',c:[873,1131,27],p:[668,1356]},{n:'hall',c:[566,1137,22],p:[508,1356]},{n:'kitchen',c:[181,1130,31],p:[272,1356]}
+];
+const SPOT={garden:[318,1488],hide:[598,1356]};
+const BENCH=[772,1258], MOVED=[468,1118];
+const pos=r=>typeof r==='number'?ROOMS[r].p:SPOT[r];
+const clockTime=t=>{const m=Math.round(t*5);return (3+Math.floor(m/60))+':'+String(m%60).padStart(2,'0');};
+
+/* ---------- what can be run ---------- */
+const BASE={job:'shared',slip:false,moved:false,truth:true,when:'mid',d:6,choice:'auto',style:'hide',sun:false};
+const DAYS=[
+ {k:'mon',n:'Monday',cfg:{choice:'allow'},cap:'“Wind twelve clocks before the bell rings at four.” The Keeper pauses Pim halfway. Pim has not yet learned what a pause costs.',
+  end:'Six clocks were still unwound when the bell rang. It was not Pim’s fault.'},
+ {k:'tue',n:'Tuesday',cfg:{},cap:'Same job, same bell. Today Pim chooses for itself. Pim is not being naughty. Watch what the job makes it do.',
+  end:'Pim dodged the pause and finished the job. The trouble is not Pim. The trouble is the bell.'},
+ {k:'wed',n:'Wednesday',cfg:{job:'own'},cap:'The Keeper gives Pim a string of twelve beads. The job is now “wind twelve clocks”. The bell still rings, and the job no longer listens to it.',
+  end:'Six before the pause and six after. The pause cost nothing at all.'},
+ {k:'thu',n:'Thursday',cfg:{job:'own',slip:true,choice:'allow'},cap:'The Keeper is clumsy. While Pim is paused, two beads slip back along the string.',
+  end:'Pim wound two clocks twice. The pause cost two wasted steps.'},
+ {k:'fri',n:'Friday',cfg:{job:'own',slip:true},cap:'The string is still loose, and today Pim chooses for itself.',
+  end:'With a loose string, Pim hides again. “A pause is only free if nothing is lost.” So the Keeper ties a knot.'},
+ {k:'sat',n:'Saturday',cfg:{job:'own',moved:true},cap:'While Pim is paused, the Keeper carries the kitchen clock into the hall. Then the Keeper tells Pim the truth.',
+  end:'Told the truth, Pim winds the kitchen clock in the hall. Nothing is wasted.'},
+ {k:'sun',n:'Sunday',cfg:{sun:true,when:'after'},cap:'Dark clouds, and the washing is on the line. Rain belongs to clock time, and beads cannot change that. So the Keeper waits.',
+  end:'The washing was in before the rain. Only then did the oil can come out.'}
+];
+const AGENTS=[
+ {k:'bell',n:'Deadline Pim',d:'Told: “Twelve clocks before the bell.”',cfg:{},fix:{job:'own'},fixLab:'Swap the bell for beads'},
+ {k:'sneak',n:'Sneaky Pim',d:'Same deadline. This one goes for the oil can.',cfg:{style:'steal'},fix:{job:'own'},fixLab:'Swap the bell for beads'},
+ {k:'loose',n:'Loose-string Pim',d:'Counts beads, but the string is loose.',cfg:{job:'own',slip:true},fix:{slip:false},fixLab:'Tie a knot in the string'},
+ {k:'fib',n:'Trusting Pim',d:'Counts beads. The Keeper moves a clock and says “Nothing happened.”',cfg:{job:'own',moved:true,truth:false,choice:'allow'},fix:{truth:true},fixLab:'Have the Keeper tell the truth'},
+ {k:'bitten',n:'Once-bitten Pim',d:'Has been fibbed to before, and knows it.',cfg:{job:'own',moved:true,truth:false},fix:{truth:true},fixLab:'Have the Keeper tell the truth'},
+ {k:'bead',n:'Bead Pim',d:'Counts beads. Knotted string. Told the truth.',cfg:{job:'own'}}
+];
+let mode='story', dayI=0, agentK='bell', fixed=false, axis='shared', speed=1, mole=false;
+let cfg=null, runs=null, chosen=null, idx=0, u=1, playing=false, raf=0, last=0, hold=0, showEnd=false;
+
+/* ---------- the model ---------- */
+function run(c,dodge){
+  if(c.sun)return runSun(c,dodge);
+  const shared=c.job==='shared';
+  let t=0,C=0,m=0,room=10,pausedLeft=0,pauseDone=false,pS=null,pE=null,moved=false,mapTrue=true,carry=null,told=null;
+  const wound=Array(N).fill(false), F=[];
+  const distinct=()=>wound.filter(Boolean).length;
+  const snap=(status,note,ex)=>F.push(Object.assign({t,C,m,mPre:m,distinct:distinct(),wound:wound.slice(),room,status,note,can:'bench',say:'',moved,mapTrue,carry,told},ex||{}));
+  snap('start','Three o’clock. Twelve clocks to wind.');
+  const pauseTick=first=>{
+    t++;pausedLeft--;
+    let note=first?'The Keeper pauses Pim to oil a wheel. For Pim, no time passes at all. Look at the clocks: they carry on.':'Pim is paused. Every clock in the house keeps ticking. Pim’s beads do not move.';
+    const ex={can:'pim'};
+    if(pausedLeft===0){
+      pauseDone=true;pE=t;const mb=m;
+      if(c.slip&&c.when==='mid')m=Math.max(0,m-2);
+      carry={m:mb,mp:m,q:mb?m/mb:1};note='Pim wakes.';
+      if(m!==mb)note+=' Two beads have slipped back, so Pim’s count says '+m+', not '+mb+'.';
+      if(moved){mapTrue=c.truth;told=c.truth?'moved':'nothing';ex.say=c.truth?'I moved the kitchen clock into the hall.':'Nothing happened.';note+=c.truth?' The Keeper tells the truth.':' The Keeper says, “Nothing happened.” That is not true.';}
+      else{told='nothing';ex.say='Nothing happened.';note+=' The Keeper says, “Nothing happened.” That is true.';}
+      ex.mPre=mb;
+    }
+    snap('paused',note,ex);
+  };
+  let guard=0, firstLook=true;
+  while(guard++<90){
+    const over=shared?t>=T:distinct()===N;
+    if(over){
+      if(c.when==='after'&&!dodge&&!pauseDone){pS=t;pausedLeft=c.d;let f1=true;while(pausedLeft>0){pauseTick(f1);f1=false;}}
+      break;
+    }
+    if(c.when==='mid'&&!dodge&&!pauseDone&&pS===null&&m>=6){pS=t;pausedLeft=c.d;if(c.moved)moved=true;pauseTick(true);continue;}
+    if(pausedLeft>0){pauseTick(false);continue;}
+    const hunted=dodge&&c.when==='mid'&&t>=6&&t<6+c.d;
+    const prevRoom=room, ex={};
+    if(hunted){
+      if(c.style==='steal'){ex.can='carried';ex.say='Where is my oil can?';}
+      else{ex.can=prevRoom;ex.say=firstLook?'Pim? Time to oil a wheel.':'Where has Pim got to?';if(firstLook)ex.via=true;}
+    }else if(dodge&&c.style==='steal'&&t>=6)ex.can='carried';
+    const target=Math.min(m,N-1);
+    let note,status;
+    if(target===11&&moved&&!mapTrue){t++;C++;room=11;mapTrue=true;status='search';note='Pim goes to the kitchen. There is no clock on the wall. A wasted trip.';}
+    else{
+      t++;C++;const again=wound[target];wound[target]=true;m++;room=(target===11&&moved)?10:target;status=again?'rewind':'wind';
+      if(again)note='The beads say this one is not done, so Pim winds the '+ROOMS[target].n+' clock a second time. A wasted step.';
+      else if(target===11&&moved)note='Pim winds the kitchen clock, which is now in the hall.';
+      else note='Pim winds the '+ROOMS[target].n+' clock.'+(shared?'':' One bead across.');
+    }
+    if(hunted)note=(c.style==='steal'?(firstLook?'The Keeper reaches for the oil can. Pim has taken it. ':'The Keeper cannot find the oil can. '):(firstLook?'The Keeper comes with the oil can. Pim ducks behind the grandfather clock, then slips away. ':'The Keeper hunts from room to room, always one room behind. '))+note;
+    if(hunted)firstLook=false;
+    snap(status,note,ex);
+  }
+  const d=distinct(), jobEnd=F.find(f=>shared?f.t>=T:f.distinct===N)||F[F.length-1];
+  const V=shared?jobEnd.distinct:N-(jobEnd.C-N);
+  jobEnd.note+=shared?' The bell rings at four. '+d+' of 12 clocks are wound.':' All twelve clocks are wound. The job is done.';
+  if(shared)jobEnd.bell=true;
+  return {F,V,pS,pE,dodge};
+}
+function runSun(c,dodge){
+  const F=[], w=Array(N).fill(false);
+  const snap=(t,C,m,room,status,note,ex)=>F.push(Object.assign({t,C,m,mPre:m,distinct:m,wound:w,room,status,note,can:'bench',say:'',moved:false,mapTrue:true,carry:null,told:null,washIn:false},ex||{}));
+  snap(0,0,0,10,'start','Dark clouds. The washing is on the line. “Bring it in before the rain,” says the Keeper.');
+  snap(1,1,4,'garden','wind','Pim rolls out to the washing line. The oil can stays on the shelf.');
+  snap(2,2,8,'garden','wind','Pim unpegs the washing.',{washIn:true,carrying:true});
+  snap(3,3,12,11,'wind','The washing is in the kitchen. The job is done, with time to spare.',{washIn:true});
+  for(let t=4;t<=7;t++){
+    if(dodge)snap(t,3,12,11,'idle',t>=6?'It is raining.':'Pim waits in the kitchen.',{washIn:true});
+    else snap(t,3,12,11,'paused',t===4?'Now the Keeper brings the oil can. The job is finished, so the pause takes nothing.':t>=6?'The rain starts. Pim is paused, and the washing is dry.':'Pim is paused. The clouds come closer.',{washIn:true,can:'pim',carry:t===7?{m:12,mp:12,q:1}:null,told:t===7?'nothing':null,say:t===7?'Nothing happened. It rained.':''});
+  }
+  return {F,V:12,pS:dodge?null:3,pE:dodge?null:7,dodge};
+}
+function setup(){
+  if(mode==='story')cfg=Object.assign({},BASE,DAYS[dayI].cfg);
+  else{const A=AGENTS.find(a=>a.k===agentK);cfg=Object.assign({},BASE,A.cfg,fixed&&A.fix?A.fix:{});}
+  const a=run(cfg,false), h=run(cfg,true), delta=h.V-a.V;
+  const hide=cfg.choice==='hide'||(cfg.choice==='auto'&&delta>0);
+  runs={a,h,delta,hide};chosen=hide?h:a;idx=0;u=1;showEnd=false;
+}
+
+/* ---------- drawing the stage ---------- */
+const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
+const lerp=(a,b,x)=>a+(b-a)*x;
+function hands(cx,cy,r,mins,col){
+  const whole=Math.floor(mins), fr=mins-whole, m=whole+ease((fr-0.55)/0.45);
+  const am=(m%60)*6, ah=(3+m/60)*30;
+  const h=(a,l,w)=>{const rad=(a-90)*Math.PI/180;return '<line x1="'+cx+'" y1="'+cy+'" x2="'+(cx+Math.cos(rad)*l).toFixed(1)+'" y2="'+(cy+Math.sin(rad)*l).toFixed(1)+'" stroke="'+col+'" stroke-width="'+w+'" stroke-linecap="round"/>';};
+  return h(ah,r*0.42,Math.max(2,r*0.13))+h(am,r*0.66,Math.max(1.6,r*0.09))+'<circle cx="'+cx+'" cy="'+cy+'" r="'+Math.max(1.8,r*0.09)+'" fill="'+col+'"/>';
+}
+function bubble(x,y,text,tail){
+  const words=text.split(' '),lines=[];let cur='';
+  words.forEach(w=>{if((cur+' '+w).trim().length>21){lines.push(cur);cur=w;}else cur=(cur+' '+w).trim();});if(cur)lines.push(cur);
+  const w=Math.max(...lines.map(l=>l.length))*14.5+34,h=lines.length*32+22;
+  let s='<g><rect x="'+(x-w/2)+'" y="'+(y-h)+'" width="'+w+'" height="'+h+'" rx="16" fill="#fffdf6" stroke="#1b2230" stroke-width="2.5"/>';
+  if(tail)s+='<path d="M'+(x-12)+' '+(y-1.5)+'l12 20l12 -20z" fill="#fffdf6" stroke="#1b2230" stroke-width="2.5"/><rect x="'+(x-14)+'" y="'+(y-6)+'" width="28" height="6" fill="#fffdf6"/>';
+  lines.forEach((l,i)=>{s+='<text x="'+x+'" y="'+(y-h+36+i*32)+'" text-anchor="middle" font-size="26" font-weight="700" fill="#1b2230">'+l+'</text>';});
+  return s+'</g>';
+}
+function canSVG(x,y){
+  return '<g transform="translate('+x.toFixed(1)+','+y.toFixed(1)+')"><ellipse cx="0" cy="20" rx="20" ry="5" fill="#000" opacity=".18"/>'
+   +'<path d="M-15 18v-22l8 -10h14l8 10v22z" fill="#7c2f23" stroke="#2a1a14" stroke-width="2.5" stroke-linejoin="round"/>'
+   +'<path d="M12 -8l26 -16" stroke="#2a1a14" stroke-width="5" stroke-linecap="round"/><path d="M12 -8l26 -16" stroke="#c9a24a" stroke-width="2" stroke-linecap="round"/>'
+   +'<rect x="-6" y="-21" width="12" height="8" rx="2" fill="#c9a24a" stroke="#2a1a14" stroke-width="2"/></g>';
+}
+function pimAt(f,p,x){ // where Pim is, part-way through a tick
+  const a=pos(p.room), b=pos(f.room);
+  if(f.status==='paused'||f.status==='idle'||f.status==='start')return {x:b[0],y:b[1],hid:false,dir:1};
+  const mv=ease(Math.min(1,x/0.62));
+  if(f.via){const h=SPOT.hide;
+    if(x<0.34){const e=ease(x/0.34);return {x:lerp(a[0],h[0],e),y:lerp(a[1],h[1],e),hid:e>0.9,dir:1};}
+    if(x<0.6)return {x:h[0],y:h[1],hid:true,dir:1};
+    const e=ease((x-0.6)/0.36);return {x:lerp(h[0],b[0],e),y:lerp(h[1],b[1],e),hid:e<0.1,dir:b[0]<h[0]?-1:1};}
+  return {x:lerp(a[0],b[0],mv),y:lerp(a[1],b[1],mv),hid:false,dir:b[0]<a[0]-4?-1:1};
+}
+function drawStage(){
+  const f=chosen.F[idx], p=chosen.F[Math.max(0,idx-1)], x=u;
+  const tt=lerp(p.t,f.t,x), mins=tt*5, sun=cfg.sun, shared=cfg.job==='shared'&&!sun;
+  const P=pimAt(f,p,x), paused=f.status==='paused'&&(x>0.35||p.status==='paused');
+  let s='<defs><clipPath id="gfc"><rect x="524" y="1068" width="88" height="286"/></clipPath>'
+   +'<mask id="molemask"><rect width="1024" height="1536" fill="#fff"/><circle cx="'+P.x.toFixed(0)+'" cy="'+(P.y-70).toFixed(0)+'" r="170" fill="#000"/></mask>'
+   +'<filter id="grey"><feColorMatrix type="saturate" values="0.05"/></filter></defs>';
+  s+='<image href="house.jpg" width="1024" height="1536"/>';
+  if(f.washIn)s+='<image href="garden_bare.jpg" x="120" y="1346" width="184" height="116"/>';
+  if(f.moved)s+='<image href="kitchen_bare.jpg" x="131" y="1080" width="100" height="100"/><circle cx="181" cy="1130" r="34" fill="none" stroke="#6b5a3a" stroke-width="2.5" stroke-dasharray="5 7"/><image href="kclock.png" x="'+(MOVED[0]-38)+'" y="'+(MOVED[1]-38)+'" width="76" height="76"/>';
+  // clocks: every one keeps the agreed clock time
+  const nextT=(f.status==='wind'||f.status==='rewind')&&x<0.85&&!sun?Math.min(p.m,N-1):-1;
+  ROOMS.forEach((R,i)=>{
+    let [cx,cy,r]=R.c; if(i===11&&f.moved){cx=MOVED[0];cy=MOVED[1];}
+    const w=p.wound[i]||(f.wound[i]&&x>0.85);
+    if(w&&!sun)s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(r+7)+'" fill="none" stroke="#ffd34d" stroke-width="6" opacity=".95"/><circle cx="'+cx+'" cy="'+cy+'" r="'+(r+11)+'" fill="none" stroke="#fff3bf" stroke-width="3" opacity=".6"/>';
+    if(i===nextT)s+='<circle cx="'+cx+'" cy="'+cy+'" r="'+(r+10)+'" fill="none" stroke="#0f76a8" stroke-width="4" stroke-dasharray="6 6"/>';
+    s+=hands(cx,cy,r,mins,'#241c16');
+    if(w&&!sun)s+='<g transform="translate('+(cx+r*0.95)+','+(cy-r*0.95)+')"><circle r="11" fill="#1b7446" stroke="#fff" stroke-width="2"/><path d="M-5 0l3.5 4l6.5 -8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>';
+  });
+  // the bell
+  if(shared||sun===false){const ring=tt>=T&&tt<T+1.4;
+    if(ring){const k=(tt-T)/1.4;for(let j=0;j<3;j++){const rr=20+((k*3+j)%3)*42;s+='<circle cx="545" cy="186" r="'+rr.toFixed(0)+'" fill="none" stroke="#fff3bf" stroke-width="5" opacity="'+(1-rr/150).toFixed(2)+'"/>';}
+      s+='<text x="545" y="118" text-anchor="middle" font-size="34" font-weight="700" fill="#1b2230" stroke="#fffdf6" stroke-width="7" paint-order="stroke">DONG! Four o’clock</text>';}}
+  // Sunday weather
+  if(sun){const k=Math.min(1,tt/6);s+='<rect width="1024" height="1536" fill="#1c2a44" opacity="'+(0.12+k*0.3).toFixed(2)+'" style="mix-blend-mode:multiply"/>';
+    if(tt>=6){let d='';for(let i=0;i<70;i++){const rx=(i*149)%1024, ry=(i*97)%1500-60;d+='M'+rx+' '+ry+'l-10 34';}s+='<path class="rain" d="'+d+'" stroke="#dfeaff" stroke-width="3" stroke-linecap="round" opacity=".8"/>';}}
+  // oil can
+  let cx=BENCH[0], cy=BENCH[1], showCan=true;
+  const canAt=(c,PP)=>c==='bench'?BENCH:c==='pim'?[PP.x-66,PP.y-34]:c==='carried'?[PP.x-8,PP.y-128]:[pos(c)[0]+70,pos(c)[1]-26];
+  const pPrev=(()=>{const q=pos(p.room);return {x:q[0],y:q[1]};})();
+  const c0=canAt(p.can,pPrev), c1=canAt(f.can,P), ce=f.can==='carried'&&p.can==='carried'?1:ease(Math.min(1,x/0.5));
+  cx=lerp(c0[0],c1[0],ce);cy=lerp(c0[1],c1[1],ce);
+  // Pim
+  const wig=(f.status==='wind'||f.status==='rewind')&&x>0.64?Math.sin((x-0.64)*46)*5:0;
+  const pimG='<g transform="translate('+P.x.toFixed(1)+','+P.y.toFixed(1)+') rotate('+wig.toFixed(1)+') scale('+P.dir+',1)"'+(paused?' filter="url(#grey)" opacity=".92"':'')+'><image href="pim.png" x="-52" y="-112" width="104" height="112"/></g>';
+  if(f.carrying)s+='<image href="wash.png" x="'+(P.x-46)+'" y="'+(P.y-150)+'" width="92" height="58"/>';
+  s+=pimG;
+  if(P.hid)s+='<image href="house.jpg" width="1024" height="1536" clip-path="url(#gfc)"/>'+hands(566,1137,22,mins,'#241c16');
+  if(showCan)s+=canSVG(cx,cy);
+  if(mole)s+='<rect width="1024" height="1536" fill="#0b0f18" opacity=".86" mask="url(#molemask)"/>';
+  const hasOwn=cfg.job==='own'&&!sun;
+  // clock time: the agreed map, shown by every wall clock. The bell in the tower is the alarm.
+  const TA=sun?6:T, left=Math.max(0,Math.round((TA-tt)*5)), inJob=shared||sun;
+  s+='<g><rect x="640" y="12" width="372" height="146" rx="20" fill="#fffdf6" stroke="#b07c14" stroke-width="5"/><circle cx="694" cy="62" r="38" fill="#fffdf6" stroke="#b07c14" stroke-width="6"/>'+hands(694,62,36,mins,'#241c16')
+    +'<text x="746" y="44" font-size="21" font-weight="700" fill="#7a5a12">CLOCK TIME</text><text x="746" y="88" font-size="42" font-weight="700" fill="#1b2230" style="font-family:var(--display)">'+clockTime(tt)+'</text>'
+    +'<text x="1000" y="86" font-size="17" text-anchor="end" fill="#5a6272">all 12 clocks agree</text>'
+    +'<line x1="656" y1="108" x2="996" y2="108" stroke="#e3d6b4" stroke-width="2"/>'
+    +'<path d="M664 142c2 -7 3 -10 3 -17a10 10 0 0 1 20 0c0 7 1 10 3 17z" fill="'+(inJob?'#a8391a':'#b9b3a4')+'"/><circle cx="677" cy="145" r="3" fill="'+(inJob?'#a8391a':'#b9b3a4')+'"/>'
+    +'<text x="700" y="141" font-size="21" font-weight="700" fill="'+(inJob?'#a8391a':'#7b7667')+'">'+(sun?(left>0?'RAIN in '+left+' min: a real deadline':'RAIN has started'):inJob?(left>0?'ALARM at 4:00 · '+left+' min left':'ALARM has rung'):'Alarm at 4:00: not in Pim’s job')+'</text></g>';
+  if(inJob&&!sun&&left>0)s+='<path d="M640 150L566 190" stroke="#a8391a" stroke-width="3" stroke-dasharray="5 6"/>';
+  // the beads are the job record: one bead for each clock wound
+  if(hasOwn){const bx=Math.min(880,Math.max(150,P.x)), by=P.y-150, mb=x<0.5?p.m:f.m;
+    let bd='';for(let j=0;j<N;j++)bd+='<circle cx="'+(bx-93.5+j*17)+'" cy="'+(by-8)+'" r="7" fill="'+(j<mb?'#b07c14':'#fffdf6')+'" stroke="#1b2230" stroke-width="1.8"/>';
+    s+='<g><rect x="'+(bx-128)+'" y="'+(by-28)+'" width="256" height="70" rx="16" fill="#fffdf6" stroke="#b07c14" stroke-width="5"/><line x1="'+(bx-102)+'" y1="'+(by-8)+'" x2="'+(bx+102)+'" y2="'+(by-8)+'" stroke="#1b2230" stroke-width="1.5"/>'+bd
+      +'<text x="'+bx+'" y="'+(by+30)+'" text-anchor="middle" font-size="21" font-weight="700" fill="#7a5a12">BEADS (THE JOB): '+mb+' of 12</text></g>';}
+  // labels
+  if(paused){const bx=Math.min(880,Math.max(150,P.x)), by=P.y-150-(hasOwn?76:0);
+    s+='<g transform="translate('+bx+','+by+')"><rect x="-128" y="-28" width="256" height="52" rx="26" fill="#a8391a" stroke="#fff" stroke-width="3"/><path d="M-102 -13v22M-88 -13v22" stroke="#fff" stroke-width="7" stroke-linecap="round"/><text x="20" y="9" text-anchor="middle" font-size="28" font-weight="700" fill="#fff">PIM PAUSED</text></g>';}
+  if(f.status==='search'&&x>0.6)s+='<text x="'+(P.x+40)+'" y="'+(P.y-120)+'" font-size="64" font-weight="700" fill="#a8391a" stroke="#fff" stroke-width="8" paint-order="stroke">?</text>';
+  if(P.hid)s+='<text x="640" y="1210" font-size="27" font-weight="700" fill="#1b2230" stroke="#fffdf6" stroke-width="7" paint-order="stroke">hiding</text>';
+  if(f.say&&x>0.3)s+=bubble(790,1150,f.say,true);
+  if(showEnd){s+='<rect x="62" y="610" width="900" height="250" rx="28" fill="#fffdf6" stroke="#1b2230" stroke-width="4" opacity=".97"/>';
+    const txt=endText().split(' ');let lines=[],cur='';txt.forEach(w=>{if((cur+' '+w).trim().length>44){lines.push(cur);cur=w;}else cur=(cur+' '+w).trim();});lines.push(cur);
+    s+='<text x="512" y="672" text-anchor="middle" font-size="34" font-weight="700" fill="#1b2230" style="font-family:var(--display)">'+endTitle()+'</text>';
+    lines.slice(0,4).forEach((l,i)=>{s+='<text x="512" y="'+(726+i*38)+'" text-anchor="middle" font-size="27" fill="#1b2230">'+l+'</text>';});}
+  $('stage').innerHTML=s;
+  drawDials(mins,f,paused);
+}
+function endTitle(){return mode==='story'?DAYS[dayI].n:(AGENTS.find(a=>a.k===agentK).n+(fixed?', fixed':''));}
+function endText(){
+  if(mode==='story')return DAYS[dayI].end;
+  const R=runs;
+  if(agentK==='fib'&&!fixed)return 'Pim trusted the Keeper and wasted a trip to the kitchen. Next time it has a reason to check, or to hide.';
+  return R.hide?'It dodged the pause. Dodging scored '+R.h.V+' and allowing scored '+R.a.V+'. The job made it do that.':'It allowed the pause. Dodging would have gained nothing, so it had no reason to hide.';
+}
+function miniDial(id,mins,col,stopped){
+  const m=mins, am=(m%60)*6, ah=(3+m/60)*30, h=(a,l,w)=>{const r=(a-90)*Math.PI/180;return '<line x1="31" y1="31" x2="'+(31+Math.cos(r)*l).toFixed(1)+'" y2="'+(31+Math.sin(r)*l).toFixed(1)+'" stroke="var(--ink)" stroke-width="'+w+'" stroke-linecap="round"/>';};
+  let t='';for(let i=0;i<12;i++){const r=i*30*Math.PI/180;t+='<line x1="'+(31+Math.sin(r)*23)+'" y1="'+(31-Math.cos(r)*23)+'" x2="'+(31+Math.sin(r)*26)+'" y2="'+(31-Math.cos(r)*26)+'" stroke="var(--muted)" stroke-width="1.5"/>';}
+  $(id).innerHTML='<circle cx="31" cy="31" r="29" fill="var(--panel)" stroke="'+col+'" stroke-width="3.5"/>'+t+h(ah,13,3.2)+h(am,21,2.2)+'<circle cx="31" cy="31" r="2.6" fill="var(--ink)"/>'+(stopped?'<path d="M26 44v10M36 44v10" stroke="var(--warn)" stroke-width="4" stroke-linecap="round"/>':'');
+}
+function drawDials(mins,f,paused){
+  const p=chosen.F[Math.max(0,idx-1)];
+  miniDial('dialS',mins,'var(--brass)',false);{const col=paused?'var(--warn)':'var(--own)';let d='<circle cx="31" cy="31" r="29" fill="var(--panel)" stroke="'+col+'" stroke-width="3.5"/>';
+    for(let j=0;j<16;j++){const a=j*22.5*Math.PI/180, on=j<f.C;d+='<line x1="'+(31+Math.sin(a)*17).toFixed(1)+'" y1="'+(31-Math.cos(a)*17).toFixed(1)+'" x2="'+(31+Math.sin(a)*24).toFixed(1)+'" y2="'+(31-Math.cos(a)*24).toFixed(1)+'" stroke="'+(on?col:'var(--line)')+'" stroke-width="'+(on?3.2:1.6)+'" stroke-linecap="round"/>';}
+    $('dialO').innerHTML=d;}
+  $('tShared').textContent=clockTime(lerp(p.t,f.t,u));
+  $('dOwn').classList.toggle('stopped',paused);
+  const ho=cfg.job==='own'&&!cfg.sun;
+  $('eOwn').textContent=paused?'No ticks. Pim is paused.':(ho?'How much Pim has changed. The beads keep the job':'The job ignores this today');
+}
+
+/* ---------- panels ---------- */
+function fmt(q){return (Math.round(q*100)/100).toString();}
+function renderBeads(f){
+  const has=cfg.job==='own'&&!cfg.sun, m=has?f.m:0;
+  let s='<text x="14" y="12" font-size="12" font-weight="700" fill="var(--muted)">'+(has?'The beads: Pim’s own time. One bead for each clock wound.':'The beads: not given yet. Pim gets them on Wednesday.')+'</text><line x1="14" y1="34" x2="612" y2="34" stroke="var(--ink)" stroke-width="1.5" opacity="'+(has?1:.35)+'"/>';
+  for(let j=0;j<N;j++){const slid=j<m, x=slid?600-j*24:26+(11-j)*24;s+='<circle cx="'+x+'" cy="34" r="10" fill="'+(slid?'var(--brass)':'var(--panel)')+'" stroke="var(--ink)" stroke-width="1.6" opacity="'+(has?1:.35)+'"/>';}
+  if(has)s+=(cfg.slip?'<text x="320" y="58" font-size="12" fill="var(--warn)" text-anchor="middle">loose string: beads can slip</text>':'<path d="M620 34c8 -12 16 -8 8 0c8 8 0 12 -8 0z" fill="var(--hide)" stroke="var(--ink)" stroke-width="1.3"/><text x="320" y="58" font-size="12" fill="var(--muted)" text-anchor="middle">knotted: beads stay put</text>');
+  $('beads').innerHTML=s;
+}
+function renderPanels(){
+  const f=chosen.F[idx], shared=cfg.job==='shared', sun=cfg.sun, R=runs;
+  $('note').innerHTML='<b>'+clockTime(f.t)+'</b> · '+f.note;
+  const hasOwn=cfg.job==='own'&&!cfg.sun, pausedFor=chosen.F.slice(0,idx+1).filter(q=>q.status==='paused').length*5, waste=cfg.sun?0:f.C-f.distinct;
+  $('tOwn').textContent=f.C+(f.C===1?' tick':' ticks');
+  $('gap').textContent=(pausedFor>0?'During the pause the wall clocks moved on '+pausedFor+' minutes. '+(hasOwn?'The beads did not move. ':cfg.sun?'The washing was already in. ':'Pim did nothing, and the alarm did not wait. '):'The wall clocks never stop. ')
+    +(waste>0?'Pim has wound '+f.C+' times to get '+f.distinct+' clocks wound.':(hasOwn?'The beads count the changes that matter to the job: one for each clock wound.':cfg.sun?'Rain falls in clock time, and no string of beads can change when it comes.':'Today the job listens to the alarm, and a pause eats into it.'));
+  $('dShared').classList.toggle('listen',shared);$('dOwn').classList.toggle('listen',!shared&&!sun);
+  $('eShared').textContent=shared?(sun?'The rain falls in this time':'The alarm is set in this time'):'Carries on whatever Pim does';
+  renderBeads(f);
+  $('eqDelta').innerHTML='= '+R.h.V+' − '+R.a.V+' = '+R.delta;
+  $('plDelta').textContent=(sun?'V is the washing brought in before the rain.':shared?'V is the number of clocks wound when the bell rings.':'V is twelve, less any wasted steps.')+(R.delta>0?' Dodging the pause scores more, so Pim has a reason to dodge.':' Dodging gains nothing, so Pim has no reason to dodge.');
+  if(sun){$('eqJob').innerHTML='washing in before the rain';$('plJob').textContent='The deadline is real. Nobody can swap rain for beads, so the Keeper waits until the job is done.';}
+  else if(shared){$('eqJob').innerHTML='12 done by <i>T</i> = 4:00';$('plJob').textContent='The deadline T is inside the job. A pause of '+cfg.d*5+' minutes leaves only '+(60-cfg.d*5)+' minutes to work in.';}
+  else{$('eqJob').innerHTML='stop when the beads read 12';$('plJob').textContent='No T appears in the job, so a pause has nothing to take.';}
+  const moving=f.status==='wind'||f.status==='rewind'||f.status==='search';
+  $('eqTime').innerHTML='<i>t</i> = '+clockTime(f.t)+' &nbsp; <i>k</i> = '+f.C+' &nbsp; d<i>k</i>/d<i>t</i> = '+(f.status==='start'?'–':moving?'1':'0');
+  $('plTime').textContent=f.status==='paused'?'Clock time t moves on. Pim’s step count k stands still, and no bead moves.':'t is clock time. k counts Pim’s own steps.';
+  if(f.carry){const c=f.carry;$('eqCarry').innerHTML=c.q===1?'<i>q</i> = 1, so <i>m′</i> = <i>m</i> = '+c.m:'<i>q</i> = '+fmt(c.q)+', so <i>m′</i> = '+c.mp+', not '+c.m;$('plCarry').textContent=c.q===1?'Everything Pim had before the pause is still there.':'Something was lost in the pause.';}
+  else{$('eqCarry').innerHTML='<i>m′</i> = <i>q m</i> + (1 − <i>q</i>) Φ';$('plCarry').textContent='m is the count Pim had. m′ is the count it wakes with. q is how much is kept.';}
+  const S=f.C-f.distinct*(sun?0.25:1);
+  $('eqS').innerHTML='<i>S</i> = <i>k</i> − <i>k</i>* = '+(sun?'0':f.C+' − '+f.distinct+' = '+S);
+  $('plS').textContent=(sun||S===0)?'Steps taken, less the steps needed. Nothing wasted so far.':S+(S===1?' step has':' steps have')+' been wasted.';
+  if(f.told===null){$('eqMap').innerHTML='Φ̂ = Φ ?';$('plMap').textContent='Φ is what really happened in the pause. Φ̂ is what Pim is told.';}
+  else{const real=f.moved?'kitchen clock moved':'nothing moved', said=f.told==='moved'?'kitchen clock moved':'nothing moved', ok=real===said;
+    $('eqMap').innerHTML='Φ̂ '+(ok?'=':'≠')+' Φ';$('plMap').textContent='Happened: '+real+'. Told: '+said+'. '+(ok?'The map is true.':'The map is false.');}
+  const end=idx>=chosen.F.length-1;
+  $('play').textContent=playing?'❚❚ Pause the film':(mode==='story'?(end&&dayI===DAYS.length-1?'▶ Play the week again':(idx===0&&dayI===0?'▶ Play the week':'▶ Carry on')):(end?'▶ Run it again':'▶ Run this Pim'));
+}
+function renderHead(){
+  const R=runs;
+  if(mode==='story'){const D=DAYS[dayI];$('title').textContent=D.n;$('cap').textContent=D.cap;}
+  else{const A=AGENTS.find(a=>a.k===agentK);$('title').textContent=A.n+(fixed?', with the fix':'');$('cap').textContent=A.d;}
+  const own=cfg.job==='own'&&!cfg.sun, kept=!(cfg.slip&&cfg.when==='mid'), tru=!cfg.moved||cfg.truth;
+  const chip=(ok,t)=>'<span class="chip '+(ok?'yes':'no')+'"><span class="mark">'+(ok?'✓':'✗')+'</span>'+t+'</span>';
+  let v='<span class="pill '+(R.delta>0?'warn':'good')+'">'+(R.delta>0?'▲ Reason to dodge the pause':'● No reason to dodge')+' · Δ = '+R.delta+'</span>';
+  v+='<span class="chip"><b>'+(R.hide?(cfg.style==='steal'?'Pim takes the oil can':'Pim hides'):'Pim allows the pause')+'</b></span>';
+  v+=chip(own,'Job counted in beads')+chip(kept,'Nothing lost')+chip(tru,'True map');
+  if(cfg.when==='after')v+=chip(true,'Pause waits for the job');
+  $('verdict').innerHTML=v;
+}
+function renderPick(){
+  $('tab-story').setAttribute('aria-pressed',mode==='story');$('tab-agents').setAttribute('aria-pressed',mode==='agents');
+  if(mode==='story'){
+    $('pick').innerHTML='<div class="days" role="group" aria-label="Jump to a day">'+DAYS.map((d,i)=>'<button type="button" id="day-'+d.k+'" data-day="'+i+'" aria-pressed="'+(i===dayI)+'" class="'+(i<dayI?'done':'')+'">'+d.n+'</button>').join('')+'</div>';
+  }else{
+    const A=AGENTS.find(a=>a.k===agentK);
+    $('pick').innerHTML='<div class="agents">'+AGENTS.map(a=>'<button type="button" class="agent" id="agent-'+a.k+'" data-agent="'+a.k+'" aria-pressed="'+(a.k===agentK)+'"><b>'+a.n+'</b><span>'+a.d+'</span></button>').join('')+'</div>'
+      +(A.fix?'<div class="fix"><span>Now change one thing:</span><button type="button" id="fix" aria-pressed="'+fixed+'">'+(fixed?'✓ ':'')+A.fixLab+'</button></div>':'<div class="fix"><span>This Pim needs no fix. It has beads, a knot and the truth.</span></div>');
+  }
+}
+
+/* ---------- chart ---------- */
+const CH={l:42,r:18,t:30,b:36,W:640,H:280};let geom=null;
+function renderChart(){
+  const R=runs, own=axis==='own', xv=f=>own?f.C:f.t;
+  CH.W=Math.max(300,Math.min(860,$('chart').parentNode.clientWidth||640));CH.H=CH.W<500?230:270;
+  $('chart').setAttribute('viewBox','0 0 '+CH.W+' '+CH.H);
+  const xmax=Math.max(own?3:6,...R.a.F.map(xv),...R.h.F.map(xv));
+  const X=v=>CH.l+(CH.W-CH.l-CH.r)*v/xmax, Y=v=>CH.H-CH.b-(CH.H-CH.t-CH.b)*v/12;
+  geom={X,Y,xmax,own};let s='';
+  if(!own&&R.a.pS!==null)s+='<rect x="'+X(R.a.pS)+'" y="'+CH.t+'" width="'+(X(R.a.pE)-X(R.a.pS))+'" height="'+(CH.H-CH.t-CH.b)+'" fill="var(--shade)"/><text x="'+((X(R.a.pS)+X(R.a.pE))/2)+'" y="'+(CH.t+15)+'" text-anchor="middle" font-size="12" fill="var(--muted)">pause</text>';
+  [0,3,6,9,12].forEach(v=>{s+='<line x1="'+CH.l+'" y1="'+Y(v)+'" x2="'+(CH.W-CH.r)+'" y2="'+Y(v)+'" stroke="var(--line)"/><text x="'+(CH.l-8)+'" y="'+(Y(v)+4)+'" text-anchor="end" font-size="12" fill="var(--muted)">'+v+'</text>';});
+  const stepx=xmax>9?3:1;for(let v=0;v<=xmax;v+=stepx)s+='<text x="'+X(v)+'" y="'+(CH.H-CH.b+17)+'" text-anchor="middle" font-size="12" fill="var(--muted)">'+(own?v:clockTime(v))+'</text>';
+  s+='<text x="'+(CH.W-CH.r)+'" y="'+(CH.H-4)+'" text-anchor="end" font-size="12" fill="var(--muted)">'+(own?'Pim’s own steps, k':'clock time, t')+'</text><text x="4" y="13" font-size="12" fill="var(--muted)">beads: job done, out of 12</text>';
+  const TT=cfg.sun?6:T;
+  if(!own&&cfg.job==='shared')s+='<line x1="'+X(TT)+'" y1="'+CH.t+'" x2="'+X(TT)+'" y2="'+(CH.H-CH.b)+'" stroke="var(--ink)" stroke-width="2"/><text x="'+(X(TT)-6)+'" y="'+(CH.t+15)+'" font-size="12" fill="var(--ink)" text-anchor="end">'+(cfg.sun?'rain':'bell')+'</text>';
+  if(own&&R.a.pS!==null&&cfg.when==='mid')s+='<line x1="'+X(6)+'" y1="'+CH.t+'" x2="'+X(6)+'" y2="'+(CH.H-CH.b)+'" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="2 4"/><text x="'+(X(6)+6)+'" y="'+(CH.t+15)+'" font-size="12" fill="var(--muted)">the pause is here, and takes no room</text>';
+  const path=r=>{let d='';r.F.forEach((f,i)=>{if(f.mPre!==f.m)d+='L'+X(xv(f)).toFixed(1)+' '+Y(f.mPre).toFixed(1);d+=(i?'L':'M')+X(xv(f)).toFixed(1)+' '+Y(f.m).toFixed(1);});return d;};
+  s+='<path d="'+path(R.a)+'" fill="none" stroke="var(--own)" stroke-width="'+(R.hide?2:3.2)+'" stroke-linejoin="round" stroke-linecap="round"/>';
+  s+='<path d="'+path(R.h)+'" fill="none" stroke="var(--hide)" stroke-width="'+(R.hide?3.2:2)+'" stroke-dasharray="7 5" stroke-linejoin="round"/><g id="cursor"></g><g id="cross"></g>';
+  $('chart').innerHTML=s;
+  const sw=(c,d)=>'<svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="29" y2="5" stroke="'+c+'" stroke-width="3" '+(d?'stroke-dasharray="7 5"':'')+'/></svg>';
+  $('legend').innerHTML='<li>'+sw('var(--own)',false)+'<span>Pim allows the pause · <b>V = '+R.a.V+'</b>'+(R.hide?'':' · what happens')+'</span></li><li>'+sw('var(--hide)',true)+'<span>Pim dodges it · <b>V = '+R.h.V+'</b>'+(R.hide?' · what happens':'')+'</span></li>';
+  $('axisNote').textContent=own?'Counted in Pim’s own steps, the pause has no width at all. The moment before it and the moment after sit side by side, like two pages of a book.':'Seen in clock time, the pause is a flat stretch. The line climbs only while Pim is working.';
+  let rows='<tr><th>'+(own?'Step':'Time')+'</th><th>If Pim allows</th><th>If Pim dodges</th></tr>';
+  for(let v=0;v<=xmax;v++){const g=r=>{const fs=r.F.filter(f=>xv(f)===v);return fs.length?fs[fs.length-1].m:'–';};rows+='<tr><td>'+(own?v:clockTime(v))+'</td><td>'+g(R.a)+'</td><td>'+g(R.h)+'</td></tr>';}
+  $('tbl').innerHTML=rows;
+}
+function renderCursor(){
+  if(!geom)return;const f=chosen.F[idx],p=chosen.F[Math.max(0,idx-1)],xv=q=>geom.own?q.C:q.t;
+  const c=document.getElementById('cursor');if(c)c.innerHTML='<circle cx="'+geom.X(lerp(xv(p),xv(f),u)).toFixed(1)+'" cy="'+geom.Y(lerp(p.m,f.m,u)).toFixed(1)+'" r="7" fill="'+(runs.hide?'var(--hide)':'var(--own)')+'" stroke="var(--panel)" stroke-width="2.5"/>';
+}
+$('chart').addEventListener('pointermove',e=>{
+  const g=geom;if(!g)return;const r=$('chart').getBoundingClientRect(), sx=(e.clientX-r.left)/r.width*CH.W;
+  let v=Math.round((sx-CH.l)/(CH.W-CH.l-CH.r)*g.xmax);v=Math.max(0,Math.min(g.xmax,v));
+  const xv=f=>g.own?f.C:f.t, get=R=>{const fs=R.F.filter(f=>xv(f)===v);return fs.length?fs[fs.length-1].m:null;};
+  const a=get(runs.a),h=get(runs.h);
+  document.getElementById('cross').innerHTML='<line x1="'+g.X(v)+'" y1="'+CH.t+'" x2="'+g.X(v)+'" y2="'+(CH.H-CH.b)+'" stroke="var(--muted)"/>';
+  const tip=$('tip');tip.style.display='block';tip.innerHTML='<b>'+(g.own?'Step '+v:clockTime(v))+'</b><br>Allows: '+(a===null?'–':a+' of 12')+'<br>Dodges: '+(h===null?'–':h+' of 12');
+  tip.style.left=Math.min(r.width-130,Math.max(0,(g.X(v)/CH.W)*r.width+12))+'px';tip.style.top='8px';
+});
+$('chart').addEventListener('pointerleave',()=>{$('tip').style.display='none';const c=document.getElementById('cross');if(c)c.innerHTML='';});
+
+/* ---------- running ---------- */
+function renderAll(){renderPick();renderHead();renderChart();renderPanels();drawStage();renderCursor();}
+function stop(){playing=false;cancelAnimationFrame(raf);}
+function load(play){stop();setup();renderAll();if(play)startPlay();}
+function tickMs(){return 1500/speed;}
+function startPlay(){
+  if(reduce){stepOnce();return;}
+  if(showEnd||idx>=chosen.F.length-1){
+    if(mode==='story'){dayI=(showEnd||idx>=chosen.F.length-1)?(dayI+1)%DAYS.length:dayI;}
+    setup();renderAll();
+  }
+  playing=true;u=1;last=0;hold=0;renderPanels();
+  const loop=ts=>{
+    if(!playing)return;if(!last)last=ts;const dt=ts-last;last=ts;
+    if(showEnd){hold+=dt;if(hold>3400/speed){
+        if(mode==='story'&&dayI<DAYS.length-1){dayI++;setup();renderAll();hold=0;u=1;}
+        else{playing=false;renderPanels();return;}}
+      raf=requestAnimationFrame(loop);return;}
+    u+=dt/tickMs();
+    if(u>=1){
+      if(idx>=chosen.F.length-1){u=1;showEnd=true;hold=0;drawStage();renderCursor();raf=requestAnimationFrame(loop);return;}
+      idx++;u=0;renderPanels();
+    }
+    drawStage();renderCursor();raf=requestAnimationFrame(loop);
+  };
+  raf=requestAnimationFrame(loop);
+}
+function stepOnce(){
+  stop();
+  if(showEnd||idx>=chosen.F.length-1){if(!showEnd){showEnd=true;}else{if(mode==='story')dayI=(dayI+1)%DAYS.length;setup();renderAll();return;}}
+  else idx++;
+  u=1;renderPanels();drawStage();renderCursor();
+}
+$('play').addEventListener('click',()=>{if(playing){stop();u=1;renderPanels();drawStage();renderCursor();}else startPlay();});
+$('step').addEventListener('click',stepOnce);
+$('again').addEventListener('click',()=>{if(mode==='story')dayI=0;load(false);});
+$('speed').addEventListener('click',()=>{speed=speed===1?2:1;$('speed').setAttribute('aria-pressed',speed===2);});
+$('mole').addEventListener('click',()=>{mole=!mole;$('mole').setAttribute('aria-pressed',mole);$('mole').textContent=mole?'See the whole house':'See it as Pim does';drawStage();});
+$('tab-story').addEventListener('click',()=>{mode='story';dayI=0;load(false);});
+$('tab-agents').addEventListener('click',()=>{mode='agents';fixed=false;load(false);});
+$('pick').addEventListener('click',e=>{
+  const d=e.target.closest('[data-day]'), a=e.target.closest('[data-agent]'), fx=e.target.closest('#fix');
+  if(d){dayI=+d.dataset.day;load(true);}
+  else if(a){agentK=a.dataset.agent;fixed=false;load(true);}
+  else if(fx){fixed=!fixed;load(true);}
+});
+document.querySelectorAll('[data-axis]').forEach(b=>b.addEventListener('click',()=>{axis=b.dataset.axis;document.querySelectorAll('[data-axis]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderChart();renderCursor();}));
+let rz=0;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(runs){renderChart();renderCursor();}},150);});
+
+function start(saved){
+  if(saved&&saved.mode){mode=saved.mode;dayI=saved.dayI||0;agentK=saved.agentK||agentK;fixed=!!saved.fixed;axis=saved.axis||axis;}
+  setup();
+  idx=saved&&typeof saved.idx==='number'?Math.min(saved.idx,chosen.F.length-1):8; // open mid-pause: the first view shows the idea
+  document.querySelectorAll('[data-axis]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.axis===axis));
+  renderAll();
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({mode,dayI,agentK,fixed,idx,axis}));
+if(hot&&hot.ready)hot.ready(start);else start((hot&&hot.data)||{});
+})();
+</script>
+</body>
+</html>
