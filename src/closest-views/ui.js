@@ -138,6 +138,7 @@
     setXray(0); tierWords();
     document.querySelectorAll('.layers .btn[data-x], #xLens, #xFull, #xOff, [data-q], #dNeg, #dAir, [data-c]').forEach(function (b) { b.disabled = true; });
     $('bX').hidden = true; $('bFull').hidden = true; document.querySelector('.chrome.bl').hidden = true;
+    ['goLook', 'goX', 'goIn'].forEach(function (k) { $(k).disabled = true; }); $('goLookSay').textContent = 'This browser shows one still shot, so there is no next one.';
     /* a canvas that has given out a WebGL context cannot give a 2D one, so the still goes on a fresh canvas */
     var W = 180, H = 320, c = document.createElement('canvas'), ctx = null; c.width = W; c.height = H; try { ctx = c.getContext('2d'); } catch (e) { }
     if (!ctx) { $('fail').style.display = 'grid'; return; }
@@ -276,8 +277,9 @@
     var lf = model.flares[model.flares.length - 1];
     $('e6').textContent = 'C = ' + model.C.toFixed(2) + ', threshold C* = ' + model.Cstar.toFixed(2) + ', rate L = ' + model.rate.toFixed(4) + ' a minute. Flares so far: ' + model.flares.length + (lf ? ', the last of size ' + lf.size.toFixed(2) + ', ' + sunClock(model.t - lf.t) + ' ago.' : '.');
     var fpsNow = st.still || st.paused ? 0 : st.fps;         // nothing is drawn while paused; 0 with frames coming means not measured yet
-    $('strip').innerHTML = '<dt>Version drawn</dt><dd>' + (st.still ? 'Still' : TIERS[st.tier].name + (st.auto ? ' (auto)' : '')) + '</dd><dt>Frames each second</dt><dd>' + (st.still || st.paused ? '0' : fpsNow ? Math.round(fpsNow) : 'measuring') + '</dd><dt>Stress stored (model)</dt><dd>' + Math.round(100 * model.C / model.Cstar) + '% of the threshold</dd><dt>Flares since you arrived</dt><dd>' + model.flares.filter(function (f) { return f.t > t0min; }).length + '</dd>';
-    $('cFrames').textContent = fmt(st.frames); var pps = R.pixels * fpsNow; $('cPix').textContent = !pps ? '0' : pps > 1e6 ? (pps / 1e6).toFixed(1) + ' M' : fmt(pps / 1e3) + ' k'; $('cSun').textContent = sunClock(model.t - t0min);
+    var pps = R.pixels * fpsNow;
+    $('strip').innerHTML = '<dt>Version drawn</dt><dd>' + (st.still ? 'Still' : TIERS[st.tier].name + (st.auto ? ' (auto)' : '')) + '</dd><dt>Frames each second</dt><dd>' + (st.still || st.paused ? '0' : fpsNow ? Math.round(fpsNow) : 'measuring') + '</dd><dt>Stress stored (model)</dt><dd>' + Math.round(100 * model.C / model.Cstar) + '% of the threshold</dd><dt>Flares since you arrived</dt><dd>' + model.flares.filter(function (f) { return f.t > t0min; }).length + '</dd>'
+      + '<dt>Frames drawn since you arrived</dt><dd id="cFrames">' + fmt(st.frames) + '</dd><dt>Pixels worked out each second</dt><dd id="cPix">' + (!pps ? '0' : pps > 1e6 ? (pps / 1e6).toFixed(1) + ' million' : fmt(pps / 1e3) + ' thousand') + '</dd><dt>Time gone by on the Sun</dt><dd id="cSun">' + sunClock(model.t - t0min) + '</dd>';
     $('scaleTxt').textContent = st.still ? $('scaleTxt').textContent : SHOTS[st.shot].name + ' · frame ' + fmt(view.scale * K.KM_PER_UNIT / 1000) + ',000 km tall';
     if (st.xray) {
       var lc = limbCoords(st.lens[0], st.lens[1]), hk = lc[1] * K.RSUN_KM, rg = REGION[region(st.lens[0], st.lens[1])];
@@ -370,6 +372,13 @@
     resize(); run(); if (on) toast('Drag to look around. Pinch or scroll to zoom. Dials opens the controls.', 4200);
   }
   $('bFull').addEventListener('click', function () { setFull(!st.full); });
+  /* the four things to do, under the picture. Each does the same as the control it is named after. */
+  function showPic() { if (stage.scrollIntoView) stage.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }); }
+  var ORDER = ['limb', 'fibrils', 'loops'];
+  $('goLook').addEventListener('click', function () { setShot(ORDER[(ORDER.indexOf(st.shot) + 1) % 3]); showPic(); });
+  $('goX').addEventListener('click', function () { if (!st.xray) setXray(st.lastX || 3); tab('xray'); showPic(); });
+  $('goSnd').addEventListener('click', function () { var b = $('bSnd'); if (b.getAttribute('aria-pressed') !== 'true' && !b.disabled) b.click(); tab('snd'); if (deck.scrollIntoView) deck.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }); });
+  $('goIn').addEventListener('click', function () { setFull(true); });
   function shutDeck() { var had = deck.contains(document.activeElement); setDeck(false); if (st.full && had) $('bDeck').focus(); }
   $('bDeck').addEventListener('click', function () { setDeck(!deck.classList.contains('open')); });
   $('deckClose').addEventListener('click', shutDeck);
@@ -456,6 +465,8 @@
   numbers(); if (!st.still) run();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { dirty = true; drawCharts(); });
 
+  /* arrived from the frame in the Museum (?from=blake&stop=sun): the way back is that frame. Only where the home link is the workshop, so not on the Honami copy */
+  (function () { var q = new URLSearchParams(location.search), stop = q.get('stop') || '', a = document.querySelector('a.home'); if (q.get('from') !== 'blake' || !/^[a-z0-9_:\-]{1,40}$/.test(stop) || !a || a.getAttribute('href') !== 'workshop.html') return; a.setAttribute('href', 'museum/index.html#' + stop); a.innerHTML = '&larr; The Museum'; })();
   window.SUNLIMB = { K: K, Model: Model, model: model, LOOPS: LOOPS, limbCoords: limbCoords, limbPoint: limbPoint, pathLengthKm: pathLengthKm, region: region, renderer: R,
     state: function () { return { shot: st.shot, tier: st.tier, auto: st.auto, quality: st.quality, fps: st.fps, frames: st.frames, pixels: R.pixels, xray: st.xray, xmode: st.xmode, paused: st.paused, still: st.still, full: st.full, trial: st.trial, trialRaw: st.trialRaw, trialTier: st.trialTier, lost: lost, t: model.t, C: model.C, Cstar: model.Cstar, flares: model.flares.length, blobs: model.blobs.length }; },
     dbg: function () { return { user: { dx: st.user.dx, dy: st.user.dy, zoom: st.user.zoom }, lens: st.lens.slice(), lensScreen: at(st.lens), view: { w: view.w, h: view.h }, see: st.see, xAmt: st.xAmt }; },

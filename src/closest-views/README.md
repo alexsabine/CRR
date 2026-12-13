@@ -1,13 +1,50 @@
 # Closest Views of the Sun
 
 The page is `closest-views-of-the-sun.html` at the top of the site. It is built
-from the parts in this folder by `python3 build.py`:
+from the parts in this folder by `python3 build.py`. The same run writes a second
+copy for honami.co.uk (see Two variants below). The parts:
 
 - `page.html`: the words, the layout and the styles
 - `shaders.js`: the picture (GLSL, written once, rewritten for WebGL 1 at load)
 - `engine.js`: the model with no drawing (`Model`, the limb geometry), the renderer and the device tiers
 - `sound.js`: the Listen tab. The table of the Sun's measured tones (`SUNMODES`, BiSON, Broomhall et al. 2009, Table 1 raw), the synthesiser (`SunSound`, Web Audio only, no audio file) and the tab's words, dials and chart. Joined in at `/*SOUND*/`, after the engine and before `ui.js`
 - `ui.js`: controls, overlays, charts and live numbers
+
+## Two variants
+
+`build.py` writes two files from the same parts:
+
+- temporalgrammar: `closest-views-of-the-sun.html` at the top of this repository
+- honami: `../../../honami/closest-views-of-the-sun/index.html`, which assumes the two repositories sit side by side
+
+They differ only in the tokens that `page.html` marks with double curly brackets. `build.py` holds the value of each
+in `VARIANTS`, and stops if a token is left unfilled.
+
+| Token | temporalgrammar | honami |
+| --- | --- | --- |
+| `HOME_HREF`, `HOME_TEXT` | `workshop.html`, The workshop | `/`, Honami |
+| `FOOT_LINKS` | Back to the Workshop | Honami, and "More simulations at temporalgrammar.ai" |
+| `SITE_MARK` | the ball, the year, the name, the cost link | the Honami line from that site's footer |
+| `ICONS` | `favicon.ico` beside the page | `/favicon.ico`, `/icon-32.png`, `/icon-180.png` |
+| `SOCIAL` | `og:url` is the page itself, `og:image` is `museum/img/closest-views-of-the-sun.jpg` | `og:url` is `https://www.honami.co.uk/closest-views-of-the-sun/`, `og:image` is `og.jpg` beside the page |
+| `GOLD` | `#8a6410` | `#8f6610`, the gold Honami uses for small text |
+
+Both copies carry the same `<link rel="canonical">`, pointing at the temporalgrammar page, so search engines count
+them as one page. Every link in the Honami copy starts with `/`, `#`, `https://` or `mailto:`, so none depends on a file
+beside it. The link image is one frame of the simulation at 1200 by 630. It is not made by `build.py`: the two copies
+are `museum/img/closest-views-of-the-sun.jpg` here and `closest-views-of-the-sun/og.jpg` in the Honami repository.
+
+The credit. The page says it was inspired by a clip shared on Substack and names no channel. Two HTML comments in
+`page.html` that begin `CREDIT:` mark where to add the channel's name and link, in the first section and in Sources.
+
+Ways in and back. Shown inside any frame (the Honami home page opens its copy in one), the page hides its own home and back
+links, because the page outside provides the way back. Opened from its frame in the Museum (`?from=blake&stop=sun`), the
+temporalgrammar copy's home link becomes "The Museum" and returns to that frame. The Museum's picture is one still frame,
+stored inside `museum/index.html` (`IMG.sun`); the window on the front page is `museum/img/w-sun.jpg`; the Honami tile is `ex/sun.jpg`.
+
+Under the picture are four buttons (`goLook`, `goX`, `goSnd`, `goIn`). Each does the same as the control it is named
+after: the next of the three shots, the X-ray lens and its tab, sound and the Listen tab, Step in. The live counts
+(`cFrames`, `cPix`, `cSun`) are rows of the Live numbers list (`strip`).
 
 Measured from the clip (three stills; no frame of it is used): the limb circle
 (centre −0.9687, 0.8942 and radius 1.3263 in picture heights), the colour ramp,

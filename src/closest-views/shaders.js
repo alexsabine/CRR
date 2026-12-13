@@ -263,7 +263,7 @@ void main(){ vec3 s=vec3(0.);
  for(int i=-4;i<=4;i++){ float a=float(i); float ww=exp(-a*a/6.)/4.30; vec4 t=texture(uS,v+uD*a*1.5); s+=ww*(uFirst>.5? t.rgb*t.a*1.8:t.rgb); }
  o=vec4(s,1.); }`;
 
-GLSL.post = `
+GLSL.finish = `
 in vec2 v; out vec4 o; uniform sampler2D uS,uB,uN; uniform float uT,uSee,uGrain,uBloom; uniform vec2 uRes;
 void main(){ vec2 u=v;
   // the Earth's air: a slow shimmer of a few pixels, the same in both directions, fading to nothing at the borders

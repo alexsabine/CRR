@@ -181,7 +181,7 @@ function Renderer(canvas, opts) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     var defs = '#define TIER ' + tier + '\n#define TAPS ' + T.TAPS + '\n#define SPL ' + T.SPL + '\n#define NL ' + T.NL + '\n#define NB ' + T.NB + '\n';
-    pBake = pBake || program('bake'); pScene = pScenes[tier] || (pScenes[tier] = program('scene', defs)); pPost = pPost || program('post'); pBlur = pBlur || program('blur');
+    pBake = pBake || program('bake'); pScene = pScenes[tier] || (pScenes[tier] = program('scene', defs)); pPost = pPost || program('finish'); pBlur = pBlur || program('blur');
     if (!(pBake.ok && pScene.ok && pPost.ok && pBlur.ok)) { R.ok = false; return false; }
     if (!noise || noise.w !== T.noise) {
       free(noise); noise = target(T.noise, T.noise, false, true);
