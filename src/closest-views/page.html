@@ -19,7 +19,7 @@
 [hidden]{display:none!important}
 html{overflow-x:hidden;-webkit-text-size-adjust:100%}
 body{background:var(--paper);color:var(--ink);font:400 17px/1.55 var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
-body.lock{overflow:hidden}
+html.lock,html.lock body{overflow:hidden}
 .wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,32px) 60px}
 a{color:var(--deep);text-decoration-color:var(--leaf);text-underline-offset:4px}
 :focus-visible{outline:3px solid var(--viridian);outline-offset:3px}
@@ -69,7 +69,13 @@ h1 em{color:var(--viridian)}
 .stage.full{position:fixed;inset:0;z-index:40;background:#000}
 .stage.full .postcap,.stage.full .postbar,.stage.full .postnote{display:none}
 .stage.full .pic{margin:0;height:100%;aspect-ratio:auto;border-radius:0;touch-action:none}
-.pic.lens{touch-action:none;cursor:crosshair}
+.pic.lens{touch-action:pan-y;cursor:crosshair}
+#grip{position:absolute;z-index:3;touch-action:none;border-radius:50%;display:none;cursor:grab}
+.pic.lens #grip{display:block}
+/* stepped in on a phone with a notch: keep the controls clear of the status area and the home bar */
+.stage.full .chrome.tr{top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
+.stage.full .chrome.bl{bottom:calc(10px + env(safe-area-inset-bottom));left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right))}
+.stage.full .scale{top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
 
 /* the deck */
 .card{border:1px solid var(--hair);background:var(--paper);position:relative;min-width:0}
@@ -140,7 +146,7 @@ table.tiers th{font:400 14.5px/1.3 var(--caps);letter-spacing:.08em;color:var(--
 body.lock .card{position:fixed;z-index:45;right:10px;top:10px;bottom:10px;width:min(400px,calc(100vw - 20px));margin:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--ink);box-shadow:0 0 40px rgba(0,0,0,.6);display:none}
 body.lock .card.open{display:block}
 body.lock #deckClose{display:block}
-@media (max-width:700px){ body.lock .card{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:58%} }
+@media (max-width:700px){ body.lock .card{left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));top:auto;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;max-height:58%} }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 <script>/* shown inside another site's frame: that site provides the way back */try{if(window.top!==window.self){void window.top.location.href}}catch(e){document.documentElement.classList.add('framed')}</script>
@@ -157,12 +163,13 @@ body.lock #deckClose{display:block}
 <div class="plate"><div class="stage" id="stage">
   <p class="postcap">Closest views of sun by NASA</p>
   <div class="pic" id="pic">
-    <canvas id="gl" role="img" aria-label="A live drawing of the edge of the Sun in orange hydrogen light. The dark, grainy disc fills the left. A thin bright rim curves from the top left to the bottom. A bright knot sits on the rim with thin threads arcing away from it, and a tall wispy cloud of gas hangs beside the rim on the right."></canvas>
+    <canvas id="gl" role="img" aria-label="A live drawing of the edge of the Sun in orange hydrogen light. The dark, grainy disc fills the left. A thin bright rim curves from the top left to the bottom. A bright knot sits on the rim with thin threads arcing away from it, and a tall wispy cloud of gas hangs beside the rim on the right. Arrow keys move the X-ray lens when a layer is on."></canvas>
     <canvas id="ov" aria-hidden="true"></canvas>
+    <div id="grip" aria-hidden="true"></div>
     <div class="scale" id="scaleTxt"></div>
     <div class="chrome tr">
       <button class="gb" id="bX" type="button" aria-pressed="false" aria-label="X-ray lens on or off">X-ray</button>
-      <button class="gb" id="bDeck" type="button" aria-label="Open the controls" hidden>Dials</button>
+      <button class="gb" id="bDeck" type="button" aria-expanded="false" aria-label="Open the controls" hidden>Dials</button>
       <button class="gb" id="bFull" type="button" aria-pressed="false" aria-label="Fill the screen with the picture">Step in</button>
     </div>
     <div class="chrome bl" role="group" aria-label="Three shots from the clip">
@@ -171,7 +178,7 @@ body.lock #deckClose{display:block}
       <button class="gb" id="s-loops" type="button" aria-pressed="false">True light</button>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <div id="fail"><span id="failTxt">This picture needs a browser that can draw with WebGL. A still version is shown instead where it can be.</span></div>
+    <div id="fail"><span id="failTxt">This picture needs WebGL, the part of a browser that draws with the graphics chip. A still version is shown instead where it can be.</span></div>
   </div>
   <div class="postbar" aria-label="Live counters, in place of the post’s likes and comments">
     <span title="Frames drawn since you arrived"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg><b id="cFrames">0</b></span>
@@ -243,10 +250,10 @@ body.lock #deckClose{display:block}
   <div class="cardbody" id="p-inst" role="tabpanel" aria-labelledby="t-inst" hidden>
     <p class="label">Stress stored above the bright knot</p>
     <div class="chart"><canvas id="g1" role="img" aria-label="A line that climbs steadily and drops to zero at each flare."></canvas></div>
-    <p class="chartcap" id="g1c">The line climbs as the field is twisted. When it meets the dashed threshold the knot flares, and the count starts again.</p>
-    <p class="label">Five jets on the rim</p>
-    <div class="chart"><canvas id="g2" role="img" aria-label="Five arched curves of height against time, each rising and falling over a few minutes."></canvas></div>
-    <p class="chartcap" id="g2c">Each curve is one jet of gas, a spicule. It rises and falls in a few minutes. The dashed line is the width of the Earth.</p>
+    <p class="chartcap" id="g1c">In this model the line climbs as the field is twisted. When it meets the dashed threshold the knot flares, and the count starts again. The real Sun is not this tidy.</p>
+    <p class="label">Five sample jets</p>
+    <div class="chart"><canvas id="g2" role="img" aria-label="Five arched curves of height against time, each rising and falling over about ten minutes."></canvas></div>
+    <p class="chartcap" id="g2c">Each curve is one sample jet of gas, a spicule. It follows the same rule as the jets on the rim. Here each rises and falls in 7 to 12 minutes. Real ones last 3 to 10. The dashed line is the width of the Earth.</p>
     <p class="label">Rain on the loops</p>
     <div class="chart"><canvas id="g3" role="img" aria-label="Dots showing how fast each blob of gas was falling when it reached the surface, against the height it fell from. All lie below the curve for a freely falling stone."></canvas></div>
     <p class="chartcap" id="g3c">Each dot is one blob that has landed. The curve is a stone dropped from the same height. The rain is always slower.</p>
@@ -262,8 +269,9 @@ body.lock #deckClose{display:block}
 <div class="prose">
 <p>The clip was shared with the words “Closest views of sun by NASA”. It is a beautiful clip. It is almost certainly not from NASA, and it was not taken from close by. It has the look of a small telescope in somebody’s garden, fitted with a filter that passes one shade of red. We do not know who the photographer is, and would like to credit them.</p>
 <p>The red is called <b>hydrogen-alpha</b>. It is the light a hydrogen atom gives out when its electron drops from the third level to the second, at a wavelength of 656.28 nanometres. In that light you do not see the Sun’s bright surface. You see the <b>chromosphere</b>, a layer of gas about 2,000 km deep that lies on top of it.</p>
-<p>The camera is black and white. The orange is added afterwards. In this clip the disc has also been printed as a <b>negative</b>, so that what is dark on the real Sun looks bright, and the faint clouds beyond the edge have been turned up many times over. The glowing orange sky is part of that treatment. The real sky beside the Sun is black. The Darkroom tab undoes each step.</p>
-<p>The picture above is the same scene built from rules. One pixel of the original clip is about 650 km. The frame is about 520,000 km tall, which is forty Earths.</p>
+<p>Temperatures here are in kelvin, written K. For anything this hot, kelvin and degrees Celsius are nearly the same.</p>
+<p>The camera is black and white. The orange is added afterwards. In this clip the disc has also been printed as a <b>negative</b>. What is dark on the real Sun looks bright. The faint clouds beyond the edge have been turned up many times over. The glowing orange sky is part of that treatment. The real sky beside the Sun is black. The Darkroom tab undoes each step.</p>
+<p>The picture above is the same scene built from rules. One pixel of the original clip is about 650 km. The frame is about 525,000 km tall, which is 41 Earths.</p>
 </div>
 </section>
 
@@ -272,10 +280,10 @@ body.lock #deckClose{display:block}
 <h2>Five things in the <em>frame</em></h2>
 <div class="grid2">
 <div class="myth"><h3>The fur on the disc</h3><p>These are <b>fibrils</b>, thin streams of gas lying along the magnetic field, the way iron filings lie around a magnet. In true light they are dark. The negative makes them bright.</p></div>
-<div class="myth"><h3>The bright rim</h3><p>At the edge you look through the chromosphere sideways, along about 105,000 km of it instead of 2,000 km. Standing on the rim are <b>spicules</b>, jets of gas 5,000 to 10,000 km tall that last a few minutes each.</p></div>
-<div class="myth"><h3>The cloud that hangs</h3><p>A <b>prominence</b>. It is about 100 times cooler and 100 times denser than the thin hot gas around it. Gravity should pull it down in minutes. The magnetic field holds it up for days.</p></div>
-<div class="myth"><h3>The bright band on the disc</h3><p>The same kind of cloud seen from above, where it is called a <b>filament</b>. Against the bright disc it blocks light and looks dark. Beyond the edge it glows against black. Here the band runs to the rim and becomes the hanging cloud.</p></div>
-<div class="myth"><h3>The white knot and its threads</h3><p>A small <b>flare</b>. Twisted magnetic field snaps into a simpler shape and heats gas to more than ten million degrees. As that gas cools it condenses and falls back along the loops. This is called coronal rain.</p></div>
+<div class="myth"><h3>The bright rim</h3><p>At the edge you look through the chromosphere sideways, along about 106,000 km of it instead of 2,000 km. That is the main reason the rim is bright. Standing on the rim are <b>spicules</b>, jets of gas 4,000 to 10,000 km tall. Real ones last 3 to 10 minutes. The ones drawn here last 7 to 12.</p></div>
+<div class="myth"><h3>The cloud that hangs</h3><p>A <b>prominence</b>. It is about 100 times cooler and 100 times denser than the thin hot gas around it. Gravity should pull it down in minutes. The magnetic field holds it up for days, sometimes for months. The field also wraps the cloud like a flask, so heat from the corona leaks in only slowly.</p></div>
+<div class="myth"><h3>The bright band on the disc</h3><p>The same kind of cloud seen from above, where it is called a <b>filament</b>. In true light it blocks the light of the disc and looks dark. The negative turns it bright. Beyond the edge it glows against black. Here the band runs to the rim and becomes the hanging cloud.</p></div>
+<div class="myth"><h3>The white knot and its threads</h3><p>A small <b>flare</b>. Twisted magnetic field snaps into a simpler shape and heats gas to more than ten million degrees. The white knot you see is cooler gas below, lit up where the flare’s energy lands. As the hot gas cools it condenses, as steam does into drops, and falls back along the loops. This is called coronal rain.</p></div>
 <div class="myth"><h3>What you cannot see</h3><p>The <b>corona</b>. The space around the prominence is filled with gas at a million degrees or more, too thin and too hot to give out this red light. Turn on Heat or X-rays to see it.</p></div>
 </div>
 </section>
@@ -283,19 +291,19 @@ body.lock #deckClose{display:block}
 <section class="sec">
 <p class="kicker">The mathematics</p>
 <h2>What the page <em>computes</em></h2>
-<div class="prose"><p>Each rule below is run by the page. The line under it shows the numbers in force now.</p></div>
+<div class="prose"><p>Each rule below is run by the page. The line under it shows the numbers in force now, or a worked example.</p></div>
 <div class="grid2">
 <div class="eq"><p class="name">Why the rim is bright</p>
 <math display="block"><mi>L</mi><mo>=</mo><mn>2</mn><msqrt><mrow><msup><mrow><mo>(</mo><mi>R</mi><mo>+</mo><mi>h</mi><mo>)</mo></mrow><mn>2</mn></msup><mo>−</mo><msup><mi>R</mi><mn>2</mn></msup></mrow></msqrt><mo>≈</mo><mn>2</mn><msqrt><mrow><mn>2</mn><mi>R</mi><mi>h</mi></mrow></msqrt></math>
-<p>The length of a sideways line of sight through a shell of thickness h on a ball of radius R.</p>
+<p>The length of the line you look along, sideways through a shell of thickness h on a ball of radius R.</p>
 <span class="live" id="e1"></span></div>
 <div class="eq"><p class="name">One cloud, dark or bright</p>
 <math display="block"><mi>I</mi><mo>=</mo><msub><mi>I</mi><mn>0</mn></msub><msup><mi>e</mi><mrow><mo>−</mo><mi>τ</mi></mrow></msup><mo>+</mo><mi>S</mi><mo>(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>τ</mi></mrow></msup><mo>)</mo></math>
-<p>Light from behind, I₀, is dimmed by a cloud of thickness τ. The cloud adds its own glow, S. On the disc I₀ is large and the cloud looks dark. Beyond the edge I₀ is zero and the same cloud looks bright.</p>
+<p>Light from behind, I₀, is dimmed by a cloud. The number τ says how much light the cloud stops: 0 is clear, 3 is nearly solid. The cloud adds its own glow, S. On the disc I₀ is large and the cloud looks dark. Beyond the edge I₀ is zero and the same cloud looks bright.</p>
 <span class="live" id="e2"></span></div>
 <div class="eq"><p class="name">A jet on the rim</p>
 <math display="block"><mi>h</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><msub><mi>v</mi><mn>0</mn></msub><mi>t</mi><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mi>a</mi><msup><mi>t</mi><mn>2</mn></msup></math>
-<p>Each spicule rises and falls on a parabola. The slowing a is not the Sun’s gravity. It is set by the shock wave that drives the jet.</p>
+<p>Many spicules rise and fall on a parabola, the curve of a thrown ball. The slowing a is not simply the Sun’s gravity. For these jets it is thought to be set by the shock wave that drives them.</p>
 <span class="live" id="e3"></span></div>
 <div class="eq"><p class="name">Rain on a loop</p>
 <math display="block"><mfrac><mrow><mi>d</mi><mi>v</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><mi>g</mi><mi>sin</mi><mi>θ</mi><mo>−</mo><mfrac><mi>v</mi><msub><mi>t</mi><mi>d</mi></msub></mfrac></math>
@@ -303,11 +311,11 @@ body.lock #deckClose{display:block}
 <span class="live" id="e4"></span></div>
 <div class="eq"><p class="name">How thick a layer of gas stands</p>
 <math display="block"><mi>H</mi><mo>=</mo><mfrac><mrow><mi>k</mi><mi>T</mi></mrow><mrow><mi>μ</mi><msub><mi>m</mi><mi>H</mi></msub><mi>g</mi></mrow></mfrac></math>
-<p>Gas thins out by a factor of 2.7 for every climb of H. Hot gas stands tall.</p>
+<p>Gas thins out by a factor of 2.7 for every climb of H. Hot gas stands tall. The real cool layer is about ten times thicker than this, because jets and the magnetic field keep throwing gas upwards.</p>
 <span class="live" id="e5"></span></div>
 <div class="eq"><p class="name">The count, the threshold and the restart</p>
-<math display="block"><mi>C</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><msubsup><mo>∫</mo><msub><mi>t</mi><mn>0</mn></msub><mi>t</mi></msubsup><mi>L</mi><mo>(</mo><mi>τ</mi><mo>)</mo><mi>d</mi><mi>τ</mi><mo>,</mo><mspace width=".6em"/><mtext>flare when</mtext><mspace width=".4em"/><mi>C</mi><mo>≥</mo><msup><mi>C</mi><mo>*</mo></msup></math>
-<p>Stress is counted up from the last flare at a rate L that is never negative. At the threshold the knot flares and the count returns to zero.</p>
+<math display="block"><mi>C</mi><mo>(</mo><mi>t</mi><mo>)</mo><mo>=</mo><msubsup><mo>∫</mo><msub><mi>t</mi><mn>0</mn></msub><mi>t</mi></msubsup><mi>L</mi><mo>(</mo><mi>s</mi><mo>)</mo><mi>d</mi><mi>s</mi><mo>,</mo><mspace width=".6em"/><mtext>flare when</mtext><mspace width=".4em"/><mi>C</mi><mo>≥</mo><msup><mi>C</mi><mo>*</mo></msup></math>
+<p>Stress is counted up from the last flare at a rate L that is never negative. At the threshold, a set limit, the knot flares and the count returns to zero.</p>
 <span class="live" id="e6"></span></div>
 </div>
 </section>
@@ -316,26 +324,26 @@ body.lock #deckClose{display:block}
 <p class="kicker">Six easy mistakes</p>
 <h2>What the picture <em>is not</em></h2>
 <div class="grid2">
-<div class="myth"><h3>“The Sun is on fire.”</h3><p>Nothing is burning. There is no flame and no air. The Sun is a ball of electrically charged gas, heated from its core. What look like flames are clouds of gas shaped by magnetism.</p></div>
-<div class="myth"><h3>“That is the surface.”</h3><p>The Sun has no solid surface. This is a layer of gas above the level we call the surface, which is only the depth at which the gas stops being see-through.</p></div>
-<div class="myth"><h3>“A spacecraft flew this close.”</h3><p>NASA’s Parker Solar Probe passed 6.1 million km above the surface on 24 December 2024, at about 690,000 km/h. It does not photograph the surface. This view was taken from the ground, 150 million km away.</p></div>
-<div class="myth"><h3>“Bright means hot.”</h3><p>Here bright means there is a lot of hydrogen along the line of sight. The hottest thing in the frame, the corona, is invisible.</p></div>
-<div class="myth"><h3>“Those are small, like flames.”</h3><p>The fuzz on the rim is as tall as the Earth is wide. The hanging cloud would stack about a dozen Earths.</p></div>
-<div class="myth"><h3>“It cools as you go up.”</h3><p>It cools to about 4,400 K just above the surface, then climbs to 10,000 K, then leaps to a million. Why the corona is so hot is still being worked out.</p></div>
+<div class="myth"><h3>“The Sun is on fire.”</h3><p>Nothing is burning. There is no flame and no air. The Sun is a ball of gas so hot that its atoms are torn into charged pieces. It is heated from its core. What look like flames are clouds of gas shaped by magnetism.</p></div>
+<div class="myth"><h3>“That is the surface.”</h3><p>The Sun has no solid surface. This is a layer of gas above the level we call the surface. That level is only the depth where the gas stops being see-through.</p></div>
+<div class="myth"><h3>“A spacecraft flew this close.”</h3><p>NASA’s Parker Solar Probe passed 6.1 million km above the surface on 24 December 2024, at about 690,000 km/h. Parker carries a camera that looks sideways at the corona, not down at the surface. This view was almost certainly taken from the ground, 150 million km away.</p></div>
+<div class="myth"><h3>“Bright means hot.”</h3><p>Here bright means a lot of cool hydrogen glowing red. On the negative disc it means the opposite: gas that blocks the light. The corona is a hundred times hotter than the cloud, and it is invisible.</p></div>
+<div class="myth"><h3>“Those are small, like flames.”</h3><p>The fuzz on the rim is about half as tall as the Earth is wide. The bright body of the hanging cloud would stack nine Earths. The Earth in the Scale layer is drawn only for size, because the real one is 150 million km away.</p></div>
+<div class="myth"><h3>“It cools as you go up.”</h3><p>The surface is about 5,800 K. A little above it the gas cools to about 4,200 K, then climbs to 10,000 K, then leaps to a million. Why the corona is so hot is still being worked out.</p></div>
 </div>
 </section>
 
 <section class="notes" aria-label="About this picture">
 <div><h2>What is known</h2>
-<p>Hydrogen-alpha shows the chromosphere, about 2,000 km deep at 6,000 to 10,000 K (Vernazza, Avrett and Loeser 1981). Spicules reach 4,000 to 10,000 km, live 3 to 10 minutes and follow parabolas whose slowing is set by shock waves (Beckers 1972; De Pontieu and colleagues 2007; Pereira and colleagues 2012). Fibrils follow the magnetic field to within 10 to 20 degrees (de la Cruz Rodríguez and Socas-Navarro 2011).</p>
-<p>Prominences are near 8,000 K in a corona of 1 to 2 million K, held in dips of the magnetic field (Kippenhahn and Schlüter 1957; Labrosse and colleagues 2010). Coronal rain falls at about 60 to 70 km/s on average, well below free fall (Antolin and Rouppe van der Voort 2012). Flares release 10²² to 10²⁵ joules, and small ones are far commoner than large ones (Crosby, Aschwanden and Dennis 1993). These are cited from memory unless a link is given below; check before quoting.</p></div>
+<p>Hydrogen-alpha shows the chromosphere, about 2,000 km deep at 6,000 to 10,000 K (Vernazza, Avrett and Loeser 1981). Spicules reach 4,000 to 10,000 km and live 3 to 10 minutes (Beckers 1972). Many follow parabolas whose slowing is thought to be set by shock waves (De Pontieu and colleagues 2007; Pereira and colleagues 2012). Fibrils mostly, but not always, follow the magnetic field (de la Cruz Rodríguez and Socas-Navarro 2011).</p>
+<p>Prominences are near 8,000 K in a corona of 1 to 2 million K. They are held in dips of the magnetic field (Kippenhahn and Schlüter 1957; Labrosse and colleagues 2010). Coronal rain falls at about 60 to 70 km/s on average, well below free fall (Antolin and Rouppe van der Voort 2012). The rain here lands at about 43 km/s on average, slower than the real thing. Flares release 10²² to 10²⁵ joules, and small ones are far commoner than large ones (Crosby, Aschwanden and Dennis 1993). These are cited from memory unless a link is given below; check before quoting.</p></div>
 <div><h2>The rule used here</h2>
-<p>The disc is a ball. Noise is smeared along a made-up magnetic field to make the fur, and darkened toward the edge by a law fitted to the clip. The rim is a forest of parabolic jets. The cloud and the band are one thickness field put through the cloud formula. The rain obeys gravity along each loop with a drag term. The colour, the limb circle and the brightness curve were measured from the clip.</p>
-<p>The flare timing is a count, a threshold and a restart. That is the timing grammar of Alexander’s work on coherence, rupture and regeneration, which is under investigation. It is a simple way to make a flare happen. It is not a claim about how the Sun decides.</p></div>
+<p>The disc is a ball. Noise is smeared along a made-up magnetic field to make the fur, and darkened towards the edge by a law fitted to the clip. The rim is a forest of parabolic jets. The cloud and the band are one thickness field put through the cloud formula. The rain obeys gravity along each loop with a drag term. The colour, the circle of the Sun’s edge and the brightness curve were measured from the clip.</p>
+<p>The flare timing is a count, a threshold and a restart. That is the timing rule in Alexander’s work on coherence, rupture and regeneration, which is under investigation. It is a simple way to make a flare happen. It is not a claim about how the Sun decides.</p></div>
 <div><h2>What to try</h2>
 <p>Turn on the X-ray lens and drag it across the hanging cloud with Heat chosen. Switch to Motion and watch the rim. Open the Darkroom, turn off Negative disc and Colour, and you have what the camera recorded. Set Time to real time and see how still the Sun is. Press Release the stress early, then late.</p></div>
 <div><h2>What is left out</h2>
-<p>This is not a recording and it is not a forecast. The magnetic field is invented, not solved. The gas does not push back on the field. The prominence is a moving pattern, not a fluid. Real flares do not wait for a tidy threshold: on the Sun the size of a flare has little to do with the wait before it (Wheatland 2000), and here the two are tied together. The Heat and X-ray layers are labelled sketches built from textbook temperatures, not measurements. The picture is trimmed to resemble three moments of one clip.</p></div>
+<p>This is not a recording and it is not a forecast. The magnetic field is invented, not solved. The gas does not push back on the field. The prominence is a moving pattern, not a fluid. Real flares do not wait for a tidy threshold. On the Sun the size of a flare has little to do with the wait before it (Wheatland 2000). Here the two are tied together. The Heat and X-ray layers are labelled sketches built from textbook temperatures, not measurements. The picture is trimmed to resemble three moments of one clip.</p></div>
 </section>
 
 <section class="sec">
@@ -343,10 +351,10 @@ body.lock #deckClose{display:block}
 <h2>How your machine was <em>read</em></h2>
 <div class="prose"><p>When the page opens it asks the browser what it has, then times a small trial drawing with the real rules. From that it picks a version. While you watch it keeps timing, and trims the number of pixels if frames come slowly. You can overrule it in the Darkroom.</p></div>
 <table class="tiers"><thead><tr><th>Version</th><th>What is drawn</th></tr></thead><tbody>
-<tr><td>Full</td><td>Every pixel the screen has, up to twice the usual density. Seven samples along each fibril, three layers of jets, ten loops, glow around the flare, shimmer from the Earth’s air.</td></tr>
-<tr><td>Standard</td><td>About seven tenths of the pixels. Five samples, two layers of jets, eight loops, glow and shimmer.</td></tr>
-<tr><td>Lite</td><td>About four tenths of the pixels. Three samples, one layer of jets, six loops. No glow or shimmer. The same rules and the same numbers.</td></tr>
-<tr><td>Still</td><td>If the browser cannot draw with WebGL, one small still picture is worked out on the processor from a shortened set of the rules.</td></tr>
+<tr><td>Full</td><td>Every pixel the screen has, up to twice the usual density and 3.4 million in all. Seven samples along each fibril, three layers of jets, ten loops, glow around the flare, shimmer from the Earth’s air.</td></tr>
+<tr><td>Standard</td><td>Fewer pixels: about seven tenths on an ordinary screen, less on a sharp phone screen. Five samples, two layers of jets, eight loops, glow and shimmer.</td></tr>
+<tr><td>Lite</td><td>Fewer still: about four tenths on an ordinary screen, about a tenth on a sharp one. Three samples, one layer of jets, six loops. No glow or shimmer. The same rules.</td></tr>
+<tr><td>Still</td><td>WebGL is the part of a browser that draws with the graphics chip. If the browser lacks it, one small still picture is worked out on the processor from a shortened set of the rules.</td></tr>
 </tbody></table>
 <p class="say" id="devSay" style="max-width:74ch"></p>
 </section>
@@ -358,14 +366,15 @@ body.lock #deckClose{display:block}
 <li>Antolin, P. and Rouppe van der Voort, L. (2012). Observing the fine structure of loops through high-resolution spectroscopic observations of coronal rain. <i>Astrophysical Journal</i> 745, 152. (Cited from memory; check.)</li>
 <li>Beckers, J. M. (1972). Solar spicules. <i>Annual Review of Astronomy and Astrophysics</i> 10, 73. (Cited from memory; check.)</li>
 <li>Crosby, N. B., Aschwanden, M. J. and Dennis, B. R. (1993). Frequency distributions and correlations of solar X-ray flare parameters. <i>Solar Physics</i> 143, 275. (Cited from memory; check.)</li>
+<li>de la Cruz Rodríguez, J. and Socas-Navarro, H. (2011). Are solar chromospheric fibrils tracing the magnetic field? <i>Astronomy and Astrophysics</i> 527, L8. <a href="https://arxiv.org/abs/1101.3551">arXiv:1101.3551</a>.</li>
 <li>De Pontieu, B. and colleagues (2007). High-resolution observations and modeling of dynamic fibrils. <i>Astrophysical Journal</i> 655, 624. (Cited from memory; check.)</li>
 <li>Kippenhahn, R. and Schlüter, A. (1957). Eine Theorie der solaren Filamente. <i>Zeitschrift für Astrophysik</i> 43, 36. (Cited from memory; check.)</li>
 <li>Labrosse, N. and colleagues (2010). Physics of solar prominences I. <i>Space Science Reviews</i> 151, 243. (Cited from memory; check.)</li>
 <li>NASA (2024). <a href="https://science.nasa.gov/missions/parker-solar-probe/nasas-parker-solar-probe-makes-history-with-closest-pass-to-sun/">Parker Solar Probe makes history with closest pass to Sun</a>.</li>
 <li>Pereira, T. M. D., De Pontieu, B. and Carlsson, M. (2012). Quantifying spicules. <i>Astrophysical Journal</i> 759, 18. <a href="https://arxiv.org/abs/1208.4404">arXiv:1208.4404</a>.</li>
 <li>Vernazza, J. E., Avrett, E. H. and Loeser, R. (1981). Structure of the solar chromosphere III. <i>Astrophysical Journal Supplement</i> 45, 635. (Cited from memory; check.)</li>
-<li>Wheatland, M. S. (2000). The origin of the solar flare waiting-time distribution. <i>Astrophysical Journal</i> 536, L109. (Cited from memory; check.)</li>
-<li>The clip: shared on Substack as “Closest views of sun by NASA”. Original photographer not known to us. No frame of it is used here; three stills were measured for the limb circle, the colour ramp and the brightness curve.</li>
+<li>Wheatland, M. S. (2000). Do solar flares exhibit an interval-size relationship? <i>Solar Physics</i> 191, 381. <a href="https://doi.org/10.1023/A:1005240712931">doi:10.1023/A:1005240712931</a>.</li>
+<li>The clip: shared on Substack as “Closest views of sun by NASA”. Original photographer not known to us. No frame of it is used here; three stills were measured for the circle of the Sun’s edge, the colour ramp and the brightness curve.</li>
 </ul>
 </section>
 

@@ -21,18 +21,19 @@ function loopH(L, s) { s = Math.min(1, Math.max(0, s)); return L[2] * Math.pow(M
 
 function Model(seed) {
   var rnd = mulberry(seed || 20261213);
+  var rndC = mulberry((seed || 20261213) ^ 0x9E3779B9);   // thresholds draw from their own stream, so the flare sequence does not depend on the frame rate
   var M = this;
   M.t = 0;                       // solar minutes
   /* the count, the threshold and the restart */
   M.C = 0; M.rate = 0; M.alpha = 1.6; M.Cmin = .3; M.Cmax = 3.2;
-  M.drawThreshold = function () { var a = 1 - M.alpha, lo = Math.pow(M.Cmin, a), hi = Math.pow(M.Cmax, a); return Math.pow(lo + rnd() * (hi - lo), 1 / a); };
+  M.drawThreshold = function () { var a = 1 - M.alpha, lo = Math.pow(M.Cmin, a), hi = Math.pow(M.Cmax, a); return Math.pow(lo + rndC() * (hi - lo), 1 / a); };
   M.Cstar = 1.1; M.flares = []; M.history = [];
   M.kern = 0; M.flash = 0; M.hot = .12;
   M.blobs = []; M.landed = [];
   M.spawnAcc = 0;
-  /* five spicules followed for the height chart: same rule as the shader's forest */
+  /* five sample spicules for the height chart: the same parabola as the shader's forest, with their own random draws */
   M.spic = []; for (var i = 0; i < 5; i++) { var r3 = .25 + .75 * rnd(); M.spic.push({ T: 7 + 5 * rnd(), ph: rnd(), hm: .0045 + .0062 * (.3 + 1.4 * r3 * r3) }); }
-  M.spicH = function (k, t) { var s = M.spic[k], x = (t / s.T + s.ph) % 1; return s.hm * 4 * x * (1 - x) * K.RSUN_KM; };   // km
+  M.spicH = function (k, t) { var s = M.spic[k], x = ((t / s.T + s.ph) % 1 + 1) % 1; return s.hm * 4 * x * (1 - x) * K.RSUN_KM; };   // km
   M.spicV0 = function (k) { var s = M.spic[k]; return 4 * s.hm * K.RSUN_KM / (s.T * 60); };                               // km/s
   M.spicDecel = function (k) { var s = M.spic[k]; return 8 * s.hm * K.RSUN_KM * 1000 / Math.pow(s.T * 60, 2); };          // m/s^2
 
@@ -65,10 +66,10 @@ function Model(seed) {
       M.spawnAcc += h * (.05 + .25 * M.kern); while (M.spawnAcc > 1) { M.spawnAcc -= 1; M.spawn(false); }
       for (var j = M.blobs.length - 1; j >= 0; j--) {
         var b = M.blobs[j], L = LOOPS[b.loop], span = Math.abs(L[1]);
-        var dh = (loopH(L, b.s + .004) - loopH(L, b.s - .004)) / (.008 * span);    // slope: height per arc length
+        var dh = (loopH(L, b.s + .004) - loopH(L, b.s - .004)) / (.008 * span);    // slope: height per horizontal distance along the edge (tan of the slope angle)
         var sin = dh / Math.sqrt(1 + dh * dh);
         var a = -K.G_UNITS * sin - b.v / 8;                                         // solar radii per minute^2
-        if (Math.abs(dh) < .02 && Math.abs(b.v) < 1e-5) a = (b.s < .42 ? -1 : 1) * 1e-5; // nudge off the apex
+        if (Math.abs(dh) < .02 && Math.abs(b.v) < 2e-4) a = (b.s < .327 ? -1 : 1) * 1e-4; // a nudge off the flat top (the apex is at s = 0.5^(1/0.62) = 0.327), kept up until the blob creeps at about 2 km/s
         b.v += a * h; b.s += b.v * h / (span * Math.sqrt(1 + dh * dh)); b.age += h;
         var sp = Math.abs(b.v) * K.KMS; if (sp > b.vmax) b.vmax = sp;
         if (b.s <= 0 || b.s >= 1 || b.age > 240) { if (b.age <= 240) { M.landed.push({ h0: b.h0, v: sp }); if (M.landed.length > 60) M.landed.shift(); } M.blobs.splice(j, 1); }
@@ -116,9 +117,20 @@ function Renderer(canvas, opts) {
   R.gl = gl; R.ok = !!gl; R.v2 = v2; if (!gl) return;
   R.info = (function () { var s = ''; try { var e = gl.getExtension('WEBGL_debug_renderer_info'); s = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); } catch (_) { } return String(s || ''); })();
   var halfOK = false, HF = null;
-  if (v2) halfOK = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
-  else { HF = gl.getExtension('OES_texture_half_float'); gl.getExtension('OES_texture_half_float_linear'); halfOK = !!(HF && gl.getExtension('EXT_color_buffer_half_float')); }
-  R.halfOK = halfOK;
+  /* extensions have to be asked for again after a lost context comes back */
+  function exts() {
+    if (v2) halfOK = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+    else { HF = gl.getExtension('OES_texture_half_float'); var HFL = gl.getExtension('OES_texture_half_float_linear'); halfOK = !!(HF && HFL && gl.getExtension('EXT_color_buffer_half_float')); }   // without linear filtering a half-float target samples as black
+    R.halfOK = halfOK;
+  }
+  exts();
+  /* two floors WebGL 1 does not promise: high precision in the fragment shader, and room for the uniforms.
+     Lite needs about 30 uniform vectors, Standard about 36, Full about 46. Too few for Lite: R.ok is false and the page shows the still picture. */
+  R.maxTier = 2;
+  try {
+    var hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT), nu = gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) || 0;
+    if (!gl.isContextLost()) { R.maxTier = nu >= 48 ? 2 : nu >= 40 ? 1 : nu >= 32 ? 0 : -1; if (!hp || !hp.precision || R.maxTier < 0) { R.ok = false; return; } }
+  } catch (e) { }
 
   function conv(src, frag) {
     if (v2) return '#version 300 es\n' + src;
@@ -129,13 +141,14 @@ function Renderer(canvas, opts) {
   }
   var VS = 'in vec2 a;out vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}';
   function program(name, defs) {
-    var p = gl.createProgram(), ok = true;
+    var p = gl.createProgram(), ok = true, shs = [];
     [[gl.VERTEX_SHADER, conv(VS, false)], [gl.FRAGMENT_SHADER, conv((defs || '') + GLSL.common + GLSL[name], true)]].forEach(function (s) {
       var sh = gl.createShader(s[0]); gl.shaderSource(sh, s[1]); gl.compileShader(sh);
       if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) { ok = false; console.error(name + ': ' + gl.getShaderInfoLog(sh)); }
-      gl.attachShader(p, sh);
+      gl.attachShader(p, sh); shs.push(sh);
     });
     gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
+    shs.forEach(function (sh) { gl.detachShader(p, sh); gl.deleteShader(sh); });   // the linked program keeps what it needs
     if (ok && !gl.getProgramParameter(p, gl.LINK_STATUS)) { ok = false; console.error(name + ': ' + gl.getProgramInfoLog(p)); }
     var cache = {}; p.u = function (n) { return n in cache ? cache[n] : (cache[n] = gl.getUniformLocation(p, n)); }; p.ok = ok; return p;
   }
@@ -152,9 +165,12 @@ function Renderer(canvas, opts) {
   }
   function free(t) { if (t) { gl.deleteTexture(t.t); gl.deleteFramebuffer(t.f); } }
 
-  var buf, pBake, pScene, pPost, pBlur, noise, lut, sceneT, bA, bB;
+  var buf, pBake, pScene, pPost, pBlur, noise, lut, sceneT, bA, bB, pScenes = [];   // one scene program is kept for each version
   R.tier = -1; R.T = null; R.pixels = 0; R.scale = 1;
   function tri() { gl.drawArrays(gl.TRIANGLES, 0, 3); }
+
+  /* after a lost context every old object is dead: forget them all, so that build makes new ones */
+  R.reset = function () { buf = pBake = pScene = pPost = pBlur = noise = lut = sceneT = bA = bB = null; pScenes = []; R.tier = -1; R.T = null; R.pixels = 0; exts(); };
 
   R.build = function (tier) {
     R.tier = tier; var T = R.T = TIERS[tier];
@@ -163,7 +179,7 @@ function Renderer(canvas, opts) {
     gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     var defs = '#define TIER ' + tier + '\n#define TAPS ' + T.TAPS + '\n#define SPL ' + T.SPL + '\n#define NL ' + T.NL + '\n#define NB ' + T.NB + '\n';
-    pBake = pBake || program('bake'); pScene = program('scene', defs); pPost = pPost || program('post'); pBlur = pBlur || program('blur');
+    pBake = pBake || program('bake'); pScene = pScenes[tier] || (pScenes[tier] = program('scene', defs)); pPost = pPost || program('post'); pBlur = pBlur || program('blur');
     if (!(pBake.ok && pScene.ok && pPost.ok && pBlur.ok)) { R.ok = false; return false; }
     if (!noise || noise.w !== T.noise) {
       free(noise); noise = target(T.noise, T.noise, false, true);
@@ -181,7 +197,7 @@ function Renderer(canvas, opts) {
     free(sceneT); sceneT = null; return true;
   };
 
-  /* A timed trial: how long does a quarter-megapixel of the real shader take on this machine? */
+  /* A timed trial: how long does a 256 by 256 patch of the real shader take on this machine? */
   R.trial = function () {
     var w = 256, h = 256, t = target(w, h, false), px = new Uint8Array(4);
     function once() { gl.bindFramebuffer(gl.FRAMEBUFFER, t.f); gl.viewport(0, 0, w, h); R.drawScene({ cen: [K.REFA / 2, .5], scale: 1, roll: 0, asp: 1, proc: [1, .5, 0, .385], xray: 0, lens: [0, 0, 0, 0], time: 0, model: null, px: 1 / h }); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
@@ -196,7 +212,8 @@ function Renderer(canvas, opts) {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noise.t); gl.uniform1i(p.u('uN'), 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, lut); gl.uniform1i(p.u('uLut'), 1); gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(p.u('uCen'), S.cen[0], S.cen[1]); gl.uniform1f(p.u('uScale'), S.scale); gl.uniform1f(p.u('uAsp'), S.asp); gl.uniform1f(p.u('uRoll'), S.roll); gl.uniform1f(p.u('uPx'), S.px);
-    gl.uniform1f(p.u('uT'), S.time % 9240);
+    gl.uniform1f(p.u('uT'), S.time % 9240);                  // wrapped short, for the terms that repeat exactly
+    gl.uniform1f(p.u('uTs'), S.time % 2500000);              // wrapped long, for the slow drifts, so nothing jumps (no effect if the shader does not use it)
     gl.uniform4f(p.u('uProc'), S.proc[0], S.proc[1], S.proc[2], S.proc[3]);
     var kern = m ? m.kern : 0, flash = m ? m.flash : 0, hot = m ? m.hot : .12;
     gl.uniform4f(p.u('uFl'), .55 + kern, .55 + .9 * kern, flash, hot);
