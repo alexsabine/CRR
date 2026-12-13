@@ -29,6 +29,14 @@ VARIANTS={
   'HOME_HREF':'workshop.html','HOME_TEXT':'The workshop',
   'FOOT_LINKS':'<a class="back" href="workshop.html">Back to the Workshop</a>',
   'SITE_MARK':'<p><span data-mark="vadavapama431">'+BALL%'museum/img/ball.png'+'2026 Alexander Sabine</span> · The cost of making this site is set out in <a href="half-a-square-metre.html#cost">Half a Square Metre</a>.</p>'},
+ 'albionrose':{
+  'out':os.path.join(d,'..','..','..','albionrose','closest-views-of-the-sun','index.html'),
+  'SOCIAL':social('https://albionrose.ai/closest-views-of-the-sun/','https://albionrose.ai/closest-views-of-the-sun/og.jpg'),
+  'ICONS':'<link rel="icon" href="/favicon.ico" sizes="any">\n<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">\n<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">',
+  'GOLD':'#9a6b1c',
+  'HOME_HREF':'/','HOME_TEXT':'Albion Rose',
+  'FOOT_LINKS':'<a class="back" href="/">&larr; Albion Rose</a> · <a href="https://www.temporalgrammar.ai/workshop.html">More simulations at temporalgrammar.ai</a>',
+  'SITE_MARK':'<p><i style="font-family:var(--fell);font-size:1.15em;color:var(--ink)">Albion Rose</i> · <span data-mark="zelijaguka221">'+BALL%'/img/ball.png'+'2026 Albion Rose · all rights reserved</span></p>'},
  'honami':{
   'out':os.path.join(d,'..','..','..','honami','closest-views-of-the-sun','index.html'),
   'SOCIAL':social('https://www.honami.co.uk/closest-views-of-the-sun/','https://www.honami.co.uk/closest-views-of-the-sun/og.jpg'),

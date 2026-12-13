@@ -79,3 +79,5 @@ Sound test handle: `window.SUNLIMB.sound` (the same object as `SunSound`).
   unless the browser is started with `--autoplay-policy=no-user-gesture-required`.
 
 Sound queries: `?tab=snd`, `?snd=space|surface|measured|harm`, `?S=20000..300000`, `?aseed=` (the seed). None of them starts sound.
+
+A third copy is built for albionrose.ai (`../../../albionrose/closest-views-of-the-sun/index.html`), with its own back link, icons and footer mark. The build needs the three repositories side by side.
