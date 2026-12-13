@@ -8,7 +8,7 @@
   var fmt = function (n) { return Math.round(n).toLocaleString('en-GB'); };
   var clamp = function (x, a, b) { return Math.min(b, Math.max(a, x)); };
 
-  var tq = parseFloat(QS.get('t')), model = new Model(20261213); model.step(tq >= 0 && tq <= 1e5 ? tq : 95);
+  var tq = parseFloat(QS.get('t')), model = new Model(20261213); model.step(tq >= 0 && tq <= 1e5 ? tq : 95); model.ev.length = 0;
   /* ?nogl tests the still picture: no WebGL context is made at all */
   var R = QS.has('nogl') ? { ok: false, pixels: 0, info: '', gl: null } : new Renderer(glc, { keep: QS.has('keep') });
 
@@ -69,7 +69,7 @@
   function setXray(n, mode) {
     n = n >= 1 && n <= 6 && !st.still ? Math.floor(n) : 0;   // a layer that does not exist, or a still picture, means no layer
     if (mode === 'lens' || mode === 'full') st.xmode = mode; st.xray = n;
-    document.querySelectorAll('.layers .btn').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.x === n ? 'true' : 'false'); });
+    document.querySelectorAll('.layers .btn[data-x]').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.x === n ? 'true' : 'false'); });
     $('xLens').setAttribute('aria-pressed', st.xmode === 'lens' ? 'true' : 'false'); $('xFull').setAttribute('aria-pressed', st.xmode === 'full' ? 'true' : 'false');
     $('bX').setAttribute('aria-pressed', n ? 'true' : 'false');
     pic.classList.toggle('lens', !!n && n !== 6 && st.xmode === 'lens');
@@ -97,6 +97,7 @@
   }
   st.camT = shotCam('limb');
 
+  var snd = null;                                          // the Listen tab, once it is attached
   var toastT = 0;
   function toast(msg, ms) { var t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, ms || 3600); }
 
@@ -116,6 +117,8 @@
     var tr = st.trialRaw < 0 ? '' : ' The trial drawing, done in the ' + TIERS[st.trialTier].name + ' version, took ' + (st.trialRaw >= .05 ? st.trialRaw.toFixed(1) : 'under 0.1') + ' thousandths of a second for each million pixels' + (R.info ? ' on “' + R.info.replace(/ANGLE \(|\)$/g, '').slice(0, 70) + '”' : '') + '.';
     var why = st.still ? 'This browser cannot draw with the graphics chip, so one still picture was worked out instead. The version buttons are switched off.' :
       (st.auto ? 'Chosen for this device: ' : 'Chosen by you: ') + w + '.' + tr + ' Now drawing ' + fmt(R.pixels) + ' pixels a frame' + (st.quality < .99 ? ', trimmed to ' + Math.round(st.quality * st.quality * 100) + '% of the pixels to keep it smooth.' : '.');
+    SunSound.setTier(st.still ? 2 : st.tier);                 // the sound follows the version drawn, and its own trial. With a still picture only the sound trial decides.
+    if (snd) why += snd.trialWords();
     $('qSay').textContent = why; $('devSay').textContent = why;
     document.querySelectorAll('[data-q]').forEach(function (b) { b.setAttribute('aria-pressed', !st.still && (st.auto ? -1 : st.tier) === +b.dataset.q ? 'true' : 'false'); });
     $('dAir').disabled = st.still || !T.see; darkWords();    // Lite draws no shimmer, so its button is switched off and the words say so
@@ -133,7 +136,7 @@
   function noGL() {
     if (stillDone) return; stillDone = true; st.still = true; if (st.full) setFull(false);
     setXray(0); tierWords();
-    document.querySelectorAll('.layers .btn, #xLens, #xFull, #xOff, [data-q], #dNeg, #dAir, [data-c]').forEach(function (b) { b.disabled = true; });
+    document.querySelectorAll('.layers .btn[data-x], #xLens, #xFull, #xOff, [data-q], #dNeg, #dAir, [data-c]').forEach(function (b) { b.disabled = true; });
     $('bX').hidden = true; $('bFull').hidden = true; document.querySelector('.chrome.bl').hidden = true;
     /* a canvas that has given out a WebGL context cannot give a 2D one, so the still goes on a fresh canvas */
     var W = 180, H = 320, c = document.createElement('canvas'), ctx = null; c.width = W; c.height = H; try { ctx = c.getContext('2d'); } catch (e) { }
@@ -293,7 +296,7 @@
     var raw = last ? (now - last) / 1000 : 0, dt = last ? Math.min(.1, raw) : 1 / 60; last = now;   // raw: the true gap, for the frame counter
     var moving = !st.paused; if (!moving && !dirty && Math.abs(st.xAmt - (st.xray && st.xray !== 6 ? 1 : 0)) < .01) { tick(now); return; }
     st.wall += st.paused ? 0 : dt;
-    if (moving) model.step(dt * SPEEDS[st.speed]);
+    if (moving) { model.step(dt * SPEEDS[st.speed]); SunSound.events(model.ev, model); model.ev.length = 0; }
     var k = reduce ? 1 : Math.min(1, dt * 3.2), C = st.cam, T = st.camT, settled = true;
     ['scale', 'roll'].forEach(function (p) { var n = approach(C[p], T[p], k); if (n !== T[p]) settled = false; C[p] = n; });
     for (var i = 0; i < 2; i++) { var n2 = approach(C.cen[i], T.cen[i], k); if (n2 !== T.cen[i]) settled = false; C.cen[i] = n2; }
@@ -333,7 +336,7 @@
   function run() { var on = shown && (onscreen || st.full) && !lost; if (on && !raf) { last = 0; raf = requestAnimationFrame(frame); } else if (!on && raf) { cancelAnimationFrame(raf); raf = 0; } }
 
   /* ----- controls ----- */
-  document.querySelectorAll('.layers .btn').forEach(function (b) { b.addEventListener('click', function () { var n = +b.dataset.x; setXray(st.xray === n ? 0 : n); }); });
+  document.querySelectorAll('.layers .btn[data-x]').forEach(function (b) { b.addEventListener('click', function () { var n = +b.dataset.x; setXray(st.xray === n ? 0 : n); }); });
   $('xLens').addEventListener('click', function () { setXray(st.xray || 1, 'lens'); });
   $('xFull').addEventListener('click', function () { setXray(st.xray || 1, 'full'); });
   $('xOff').addEventListener('click', function () { setXray(0); });
@@ -342,12 +345,15 @@
   $('dNeg').addEventListener('click', function () { st.neg = !st.neg; applyDark(); });
   $('dAir').addEventListener('click', function () { st.air = !st.air; applyDark(); });
   document.querySelectorAll('[data-c]').forEach(function (b) { b.addEventListener('click', function () { st.colour = +b.dataset.c; applyDark(); }); });
-  $('spd').addEventListener('input', function () { st.speed = +this.value; $('spdTxt').textContent = SPEEDNAMES[st.speed]; });
-  $('pause').addEventListener('click', function () { st.paused = !st.paused; this.setAttribute('aria-pressed', st.paused ? 'true' : 'false'); this.textContent = st.paused ? 'Play' : 'Pause'; });
-  $('fire').addEventListener('click', function () { var cs = model.Cstar, s = model.release(true); toast(s ? 'Released at ' + Math.round(100 * s / cs) + '% of the threshold. A ' + (s < .4 ? 'small' : s < 1.2 ? 'middling' : 'large') + ' flare.' : 'Nothing stored yet. Wait a little.'); dirty = true; });
+  $('spd').addEventListener('input', function () { st.speed = +this.value; $('spdTxt').textContent = SPEEDNAMES[st.speed]; if (snd) snd.refresh(); });
+  /* Pause also silences the sound, and so does a hidden tab */
+  function setPaused(p) { st.paused = !!p; var b = $('pause'); b.setAttribute('aria-pressed', st.paused ? 'true' : 'false'); b.textContent = st.paused ? 'Play' : 'Pause'; SunSound.setGate(!st.paused && shown); if (snd) snd.refresh(); }
+  $('pause').addEventListener('click', function () { setPaused(!st.paused); });
+  $('fire').addEventListener('click', function () { var cs = model.Cstar, s = model.release(true); toast(s ? 'Released at ' + Math.round(100 * s / cs) + '% of the threshold. A ' + (s < .4 ? 'small' : s < 1.2 ? 'middling' : 'large') + ' flare.' : 'Nothing stored yet. Wait a little.'); SunSound.events(model.ev, null); model.ev.length = 0; dirty = true; });   // the bell is rung now, even if the picture is out of view and the model is not being stepped
   document.querySelectorAll('[data-q]').forEach(function (b) { b.addEventListener('click', function () { var q = +b.dataset.q; if (q < 0) setTier(0, true); else setTier(q, false); }); });
-  function tab(name) { ['xray', 'dark', 'inst'].forEach(function (k) { var on = k === name; $('t-' + k).setAttribute('aria-selected', on ? 'true' : 'false'); $('p-' + k).hidden = !on; }); if (name === 'inst') drawCharts(); }
-  ['xray', 'dark', 'inst'].forEach(function (k) { $('t-' + k).addEventListener('click', function () { tab(k); }); });
+  var TABS = ['xray', 'dark', 'inst', 'snd'];
+  function tab(name) { if (TABS.indexOf(name) < 0) return; TABS.forEach(function (k) { var on = k === name; $('t-' + k).setAttribute('aria-selected', on ? 'true' : 'false'); $('p-' + k).hidden = !on; }); if (name === 'inst') drawCharts(); if (name === 'snd' && snd) snd.refresh(); }
+  TABS.forEach(function (k) { $('t-' + k).addEventListener('click', function () { tab(k); }); });
   var lastFocus = null;
   function setDeck(open) { deck.classList.toggle('open', open); $('bDeck').setAttribute('aria-expanded', open ? 'true' : 'false'); }
   /* while stepped in, the page behind the picture cannot be reached by the keyboard or a screen reader */
@@ -424,7 +430,7 @@
   });
 
   /* ----- start ----- */
-  document.addEventListener('visibilitychange', function () { shown = !document.hidden; run(); });
+  document.addEventListener('visibilitychange', function () { shown = !document.hidden; SunSound.setGate(!st.paused && shown); run(); });
   if ('IntersectionObserver' in window) new IntersectionObserver(function (en) { onscreen = en[0].isIntersecting; run(); }, { threshold: .02 }).observe(pic);
   if ('ResizeObserver' in window) new ResizeObserver(resize).observe(pic); else window.addEventListener('resize', resize);
   /* phones take the context away when the tab is hidden or memory is short. Every old texture and program is dead when it comes back. */
@@ -438,7 +444,12 @@
   var sh0 = QS.get('shot'); setShot(Object.prototype.hasOwnProperty.call(SHOTS, sh0) ? sh0 : 'limb', true);
   var x0 = parseInt(QS.get('x'), 10); if (x0 >= 1 && x0 <= 6) setXray(x0, QS.has('whole') ? 'full' : 'lens'); else xWords();
   var fl0 = parseFloat(QS.get('flare')); if (fl0 > 0) { model.C = Math.min(fl0, 10); model.release(true); model.step(1.5); }
-  var tab0 = QS.get('tab'); if (tab0 === 'xray' || tab0 === 'dark' || tab0 === 'inst') tab(tab0);
+  model.ev.length = 0;                                     // nothing that happened before the page opened is marked in sound
+  /* the Listen tab. Sound does not need the picture, so it also works beside the still one. */
+  snd = SunSound.attach({ QS: QS, fmt: fmt, reduce: reduce, model: model, chart: chart, tab: tab, toast: toast,
+    gate: function () { return !st.paused && shown; }, paused: function () { return st.paused; }, still: function () { return st.still; }, speed: function () { return SPEEDS[st.speed] * 60; }, play: function () { setPaused(false); }, said: tierWords });
+  tierWords();
+  var tab0 = QS.get('tab'); if (TABS.indexOf(tab0) >= 0) tab(tab0);
   if (st.paused) { $('pause').setAttribute('aria-pressed', 'true'); $('pause').textContent = 'Play'; }
   $('spdTxt').textContent = SPEEDNAMES[st.speed];
   if (QS.has('in')) setFull(true);
@@ -448,5 +459,7 @@
   window.SUNLIMB = { K: K, Model: Model, model: model, LOOPS: LOOPS, limbCoords: limbCoords, limbPoint: limbPoint, pathLengthKm: pathLengthKm, region: region, renderer: R,
     state: function () { return { shot: st.shot, tier: st.tier, auto: st.auto, quality: st.quality, fps: st.fps, frames: st.frames, pixels: R.pixels, xray: st.xray, xmode: st.xmode, paused: st.paused, still: st.still, full: st.full, trial: st.trial, trialRaw: st.trialRaw, trialTier: st.trialTier, lost: lost, t: model.t, C: model.C, Cstar: model.Cstar, flares: model.flares.length, blobs: model.blobs.length }; },
     dbg: function () { return { user: { dx: st.user.dx, dy: st.user.dy, zoom: st.user.zoom }, lens: st.lens.slice(), lensScreen: at(st.lens), view: { w: view.w, h: view.h }, see: st.see, xAmt: st.xAmt }; },
-    setShot: setShot, setXray: setXray, setTier: setTier, setFull: setFull, tab: tab };
+    setShot: setShot, setXray: setXray, setTier: setTier, setFull: setFull, tab: tab, setPaused: setPaused,
+    /* sound: state() says what is on; render(o) and renderPlace(place, seconds, o) work it out offline; modes is the table */
+    sound: SunSound, audio: SunSound.state, renderSound: SunSound.render };
 })();

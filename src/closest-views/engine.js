@@ -30,6 +30,7 @@ function Model(seed) {
   M.Cstar = 1.1; M.flares = []; M.history = [];
   M.kern = 0; M.flash = 0; M.hot = .12;
   M.blobs = []; M.landed = [];
+  M.ev = [];                     // things that just happened, for the sound to mark. No random draw is made for them.
   M.spawnAcc = 0;
   /* five sample spicules for the height chart: the same parabola as the shader's forest, with their own random draws */
   M.spic = []; for (var i = 0; i < 5; i++) { var r3 = .25 + .75 * rnd(); M.spic.push({ T: 7 + 5 * rnd(), ph: rnd(), hm: .0045 + .0062 * (.3 + 1.4 * r3 * r3) }); }
@@ -40,6 +41,7 @@ function Model(seed) {
   M.release = function (forced) {
     var size = M.C; if (size < .02) return 0;
     M.flares.push({ t: M.t, size: size, forced: !!forced });
+    M.ev.push({ k: 'flare', size: size, forced: !!forced }); if (M.ev.length > 64) M.ev.shift();
     if (M.flares.length > 40) M.flares.shift();
     M.kern += .55 * Math.min(size, 3); M.flash += .6 * Math.min(size, 2.2); M.hot += .5 * Math.min(size, 3);
     var n = Math.round(4 + 7 * size); for (var i = 0; i < n; i++) M.spawn(true);
@@ -72,7 +74,7 @@ function Model(seed) {
         if (Math.abs(dh) < .02 && Math.abs(b.v) < 2e-4) a = (b.s < .327 ? -1 : 1) * 1e-4; // a nudge off the flat top (the apex is at s = 0.5^(1/0.62) = 0.327), kept up until the blob creeps at about 2 km/s
         b.v += a * h; b.s += b.v * h / (span * Math.sqrt(1 + dh * dh)); b.age += h;
         var sp = Math.abs(b.v) * K.KMS; if (sp > b.vmax) b.vmax = sp;
-        if (b.s <= 0 || b.s >= 1 || b.age > 240) { if (b.age <= 240) { M.landed.push({ h0: b.h0, v: sp }); if (M.landed.length > 60) M.landed.shift(); } M.blobs.splice(j, 1); }
+        if (b.s <= 0 || b.s >= 1 || b.age > 240) { if (b.age <= 240) { M.landed.push({ h0: b.h0, v: sp }); if (M.landed.length > 60) M.landed.shift(); M.ev.push({ k: 'land', v: sp, h0: b.h0, loop: b.loop }); if (M.ev.length > 64) M.ev.shift(); } M.blobs.splice(j, 1); }
       }
       if (!M.history.length || M.t - M.history[M.history.length - 1].t > 1.5) { M.history.push({ t: M.t, C: M.C, Cs: M.Cstar }); if (M.history.length > 400) M.history.shift(); }
     }
