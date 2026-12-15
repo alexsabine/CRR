@@ -72,7 +72,7 @@ British English. Short sentences. No dashes used as punctuation and no exclamati
 - Winnicott is paraphrased from memory of Playing and Reality. Check the chapter before release.
 - Wine at the break on a page children will read. The owner decides.
 - The second look could be made real (search one half-move deeper when the first look finished under its cap). That changes the games, so it is a new bet and a new self-play run. The page now says in words what the second look does and does not do.
-- The built page is 956,855 bytes (934 KB counting 1024 bytes to the KB, 300,429 bytes gzipped). The first design allowed 520 KB and the Act 2 addendum 950 KB. It is close to the figure: the next addition will need something taken out.
+- The built page is 958,704 bytes (936 KB counting 1024 bytes to the KB, about 299,824 bytes gzipped). The first design allowed 520 KB and the Act 2 addendum 950 KB. It is close to the figure: the next addition will need something taken out.
 - **Listen to the song.** Nobody has yet compared the synthesised song by ear with real recordings of a robin and a blue tit. It was shaped on published measurements and checked on spectrograms only. The page says "synthesised" and "not a recording" and does not claim it sounds real. WAV files for the ear test: run `node test-song.js --wav=<folder>`.
 - Act 2 was run in headless Chromium on a software GPU only. Frame rate, a real phone, Firefox and Safari (above all their audio) are unchecked.
 - Not made here: the entries in `workshop.html`, `index.html` and `sitemap.xml`, and the social card picture.
@@ -125,6 +125,7 @@ Every sound on the page is made in the browser from tones and noise. Nothing is 
 
 ### Known weaknesses
 
+- A published active inference chess model exists: D. A. Friedman, Chess as Generative Models (preprint v1, Zenodo, 2026, doi 10.5281/zenodo.24837996). The page was built without it and now cites it. The bird differs: its risk comes from a minimax score and not from an average over predicted replies, it scores risk as a KL distance where Friedman uses expected cost, its trust moves, it samples its move, and its slow layer is read off the board and not inferred. With the page's settings the KL risk falls steadily as the score rises from minus 30 to plus 30 pawns (checked by sum, not by play).
 - The second look changes nothing in most cases (about four in five in the verifier's sample). The page says so.
 - The one test of the dial rule failed, in the wrong direction. The rule is still in the birds and the page says so at each place it is taught.
 - A bird far ahead dawdles: every forced mate is clipped to the same score, so a quick mate and a slow win look alike. Games are long (about 171 moves on average, about one in ten stopped at move 300).
