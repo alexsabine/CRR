@@ -189,6 +189,56 @@ const BUDGET = [{ calls: 16, tris: 20000, all: 40, allTris: 45000 }, { calls: 28
     await shot('webgl1-390', 'parts=' + parts + '&gl1&still&state=middle&shot=robin&box', 390, 844);
     console.log('screenshots are in ' + OUT);
   }
+  /* ---- Act 2 (addendum 11.3, items 14 and 16): the free camera, the env chain, pieces by matrix, act.moving, budgets in release and sky ---- */
+  {
+    const p = await browser.newPage({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 1 }); p.errs = [];
+    p.on('console', m => { if (m.type() === 'error') p.errs.push(m.text()); }); p.on('pageerror', e => p.errs.push('PAGEERROR ' + e.message));
+    /* a part registered after the world's, whose env answers null unless asked: the chain must keep the world's env then */
+    await p.addInitScript(() => { let w; Object.defineProperty(window, 'BBWorld', { configurable: true, get() { return w; }, set(v) { w = v; Promise.resolve().then(() => { window.BBScene.register({ name: 'chain', init() { }, update() { return false; },
+      env(state, now, aux, prev) { window.CHAIN = { prev: prev ? { wind: prev.wind, phase: prev.phase, keys: Object.keys(prev).length } : null, n: (window.CHAIN ? window.CHAIN.n : 0) + 1 }; if (!(aux && aux.chain)) return null; const e = {}; for (const k in prev) e[k] = prev[k]; e.zenith = [1, 0, 0]; e.horizon = [1, 0, 0]; return e; } }); }); } }); });
+    await p.goto(URL + '?bar=0&keep&still&q=2&state=middle&shot=arch'); await p.waitForFunction(() => window.HARNESS && HARNESS.frames > 1, null, { timeout: 60000 }); await p.evaluate(() => HARNESS.setNow(50000));
+    const draw = (aux) => p.evaluate(a => { const A = HARNESS.aux(); delete A.act; delete A.chain; if (a) Object.assign(A, a); HARNESS.state().rev++; HARNESS.drawOnce(); const r = HARNESS.drawOnce(), d = HARNESS.scene.dbg(); return { cam: d.camera, act: d.act, second: r.drew, anim: r.animating, calls: d.drawCalls, tris: d.triangles, shadow: d.shadowOn, poses: d.poses, chain: window.CHAIN }; }, aux || null);
+    const ACT = o => ({ act: Object.assign({ mode: 'release', t: 0, park: 0, veil: 0, camera: null, birds: null, pieces: null, dome: 0, line: -1, sing: null, duet: null, noShadow: false, moving: false }, o) });
+    const base = await draw(null);
+    const fc = { pos: [30, 20, 5], at: [0, 3, 0], up: [0, 1, 0], fov: 0.5, k: 1 }, f1 = await draw(ACT({ camera: fc, cut: true })), back = await draw(ACT({ camera: null, cut: true }));
+    ok(dist(f1.cam.pos, fc.pos) < 1e-6 && dist(f1.cam.at, fc.at) < 1e-6 && Math.abs(f1.cam.fov - 0.5) < 1e-6 && f1.cam.free === true, '14 the free camera is used when given', JSON.stringify(f1.cam.pos));
+    ok(dist(back.cam.pos, base.cam.pos) < 1e-6 && back.cam.free === false, '14 and ignored when null: the shot stands again', JSON.stringify(back.cam.pos));
+    const half = await draw(ACT({ camera: Object.assign({}, fc, { k: 0.5 }), cut: true })), mid = [0, 1, 2].map(i => (base.cam.pos[i] + fc.pos[i]) / 2);
+    ok(dist(half.cam.pos, mid) < 1e-6, '14 camera.k blends the free camera with the shot (0.5 is half way)', JSON.stringify(half.cam.pos)); await draw(ACT({ camera: null, cut: true }));
+    /* orbit and zoom are ignored while the camera is free */
+    const orb = await p.evaluate(a => { HARNESS.aux().act = a.act; HARNESS.state().rev++; HARNESS.drawOnce(); HARNESS.scene.orbit(200, 50); HARNESS.scene.zoom(1.3); HARNESS.drawOnce(); const c1 = HARNESS.scene.dbg().camera.pos; delete HARNESS.aux().act; HARNESS.aux().act = { mode: 'cage', cut: true, camera: null }; HARNESS.state().rev++; HARNESS.drawOnce(); const c2 = HARNESS.scene.dbg().camera.pos; delete HARNESS.aux().act; return [c1, c2]; }, ACT({ camera: fc, cut: true }));
+    ok(dist(orb[0], fc.pos) < 1e-6 && dist(orb[1], base.cam.pos) < 1e-6, '14 orbit and zoom do nothing while the camera is free');
+    /* the env chain */
+    const c0 = await draw(null); const pxA = (await px(p, [[20, 20]]))[0]; const c1 = await draw({ chain: true }); const pxB = (await px(p, [[20, 20]]))[0]; const c2 = await draw(null); const pxC = (await px(p, [[20, 20]]))[0];
+    ok(c0.chain && c0.chain.prev && c0.chain.prev.keys > 5 && typeof c0.chain.prev.phase === 'number', '14 env chain: a later part is handed the earlier env', JSON.stringify(c0.chain));
+    ok(dist(pxA, pxC) <= 2 && dist(pxA, pxB) > 40, '14 env chain: a null return keeps the earlier env, and a returned env stands', pxA + ' ' + pxB + ' ' + pxC);
+    /* pieces by matrix */
+    const ids = await p.evaluate(() => HARNESS.state().pieces.filter(x => x.alive).slice(0, 3).map(x => x.id)), m = new Array(32).fill(undefined), M4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.5, 3.2, 0.5, 1];
+    const at = await p.evaluate(() => { const q = HARNESS.scene.projectPoint([0.5, 3.8, 0.5]); return [q.x, q.y]; }), before = (await px(p, [at]))[0];
+    const withM = await p.evaluate(a => { const mm = new Array(32); mm[a.ids[0]] = new Float32Array(a.M4); mm[a.ids[1]] = null; HARNESS.aux().act = Object.assign(a.act.act, { pieces: { m: mm, k: 0 } }); HARNESS.state().rev++; HARNESS.drawOnce(); const d = HARNESS.scene.dbg(); return { a: d.poses[a.ids[0]], b: d.poses[a.ids[1]], c: d.poses[a.ids[2]] }; }, { ids, M4, act: ACT({}) });
+    const after = (await px(p, [at]))[0]; await draw(null); const again = (await px(p, [at]))[0];
+    ok(Math.abs(withM.a.x - 0.5) < 1e-6 && Math.abs(withM.a.z - 0.5) < 1e-6 && dist(before, after) > 25 && dist(before, again) <= 2, '14 a piece with a matrix is drawn there (3.2 units above the board, where nothing was)', before + ' then ' + after + ' then ' + again);
+    ok(withM.b.gone === true && !withM.c.gone && !withM.c.lying, '14 a null entry is not drawn, and a piece with no entry stands on its square');
+    /* act.moving */
+    const ns = await draw(ACT({ noShadow: true })); await draw(null);
+    ok(ns.act && ns.act.noShadow === true && ns.shadow === false && base.shadow === true, '14 act.noShadow leaves the shadow pass out', 'shadow pass ' + ns.shadow + ' (without the act ' + base.shadow + ')');
+    await noErr(p, '14 no errors with an act'); await p.close();
+    const TB = await (async () => { const q = await open('still&parts=none&q=1&state=middle'); await q.evaluate(() => HARNESS.setNow(50000)); const mvd = await q.evaluate(() => { const A = HARNESS.aux(); HARNESS.state().rev++; HARNESS.drawOnce(); const a = HARNESS.drawOnce().drew; A.act = { mode: 'sky', moving: true, camera: null, birds: null, pieces: null }; HARNESS.drawOnce(); const b = HARNESS.drawOnce(), c = [b.drew, b.animating]; delete A.act; return [a].concat(c); });
+      ok(mvd[0] === false && mvd[1] === true && mvd[2] === true, '14 act.moving forces a draw (a still scene with nothing moving does not draw twice)', mvd.join(' '));
+      const r = await q.evaluate(() => [BBScene.PIECE_H, BBScene.PIECE_R, BBScene.BOARD]); await q.addScriptTag({ path: path.join(HERE, 'flight.js') }); const f = await q.evaluate(() => [BBFlight.topple.PIECE_H, BBFlight.topple.PIECE_R, BBFlight.topple.BOARD]); await q.close(); return [r, f]; })();
+    ok(JSON.stringify(TB[0]) === JSON.stringify(TB[1]), '14 the piece heights, base radii and the board edge are the same in scene.js and flight.js');
+  }
+  for (const tier of QUICK ? [1] : [0, 1, 2]) {
+    const p = await open('still&q=' + tier + '&state=start-think&shot=arch', 820, 465); await p.addScriptTag({ path: path.join(HERE, 'flight.js') });
+    const run = (mode, t) => p.evaluate(a => { const A = window.DIR = (window.DIR && a[0] === 'sky' ? window.DIR : BBFlight.create({ seed: 5, K: HARNESS.K })), st = HARNESS.state(); if (a[0] !== 'sky' || A.mode !== 'sky') { window.T0 = (window.T0 || 60000) + 30000; A.start(a[0], window.T0, { state: st }); }
+      let act = null, worst = { calls: 0, tris: 0 }, n = 0; for (let now = window.T0; now <= window.T0 + a[1]; now += 16) { act = A.tick(now, { state: st, aspect: 820 / 465 }); A.events(); if (now > window.T0 + a[1] - 2500 || (n++ % 12) === 0) { HARNESS.aux().act = act; HARNESS.setNow(now); HARNESS.drawOnce(now); const d = HARNESS.scene.dbg(); worst.calls = Math.max(worst.calls, d.drawCalls); worst.tris = Math.max(worst.tris, d.triangles); } }
+      window.T0 += a[1]; const d = HARNESS.scene.dbg(); return { mode: A.mode, worst, wings: d.parts.birds.wingTriangles, shadow: d.shadow, noShadow: d.act && d.act.noShadow, free: d.camera.free, birds: d.parts.birds.birds.map(b => b.wings) }; }, [mode, t]);
+    const rel = await run('release', 6900), sky = await run('sky', 6000), B2 = BUDGET[tier], WB = [200, 500, 800];
+    ok(rel.worst.calls <= B2.all && rel.worst.tris <= B2.allTris, '16 budget in release, tier ' + tier, 'most draw calls ' + rel.worst.calls + ' of ' + B2.all + ', triangles ' + rel.worst.tris + ' of ' + B2.allTris);
+    ok(sky.mode === 'sky' && sky.worst.calls <= B2.all && sky.worst.tris <= B2.allTris && sky.noShadow === true && sky.free === true, '16 budget in sky, tier ' + tier + ' (no shadow pass, the camera is the director\'s)', 'most draw calls ' + sky.worst.calls + ' of ' + B2.all + ', triangles ' + sky.worst.tris + ' of ' + B2.allTris);
+    ok(sky.wings[0] <= WB[tier] && sky.wings[1] <= WB[tier] && sky.birds[0] !== undefined, '16 flight wings within the budget, tier ' + tier, sky.wings.join(' and ') + ' of ' + WB[tier]);
+    await p.evaluate(() => { delete HARNESS.aux().act; }); await noErr(p, '16 no errors in release and sky, tier ' + tier); await p.close();
+  }
   await browser.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed' + (fail ? ': ' + fails.join(' ; ') : ''));
   process.exit(fail ? 1 : 0);

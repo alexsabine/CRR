@@ -940,20 +940,34 @@ function create(glCanvas, overlayCanvas, opts) {
     d *= orbit ? cam.zoom : 1;
     return { pos: vec3.add(at, vec3.scale(dir, d)), at: at, up: up };
   }
-  function cameraAt(now, state) {
-    var aspect = cssW / cssH;
+  /* Act 2: a camera handed in by the director (aux.act.camera: pos, at, up, fov, and k, its weight against the shot's own pose). It eases in over 900 ms
+     from wherever the picture was, and the shot eases back over 800 ms when it is let go; act.cut makes either a cut. Orbit and zoom are ignored while it holds. */
+  var free = { on: false, t0: -1e9, from: null, last: null, k: 0 };
+  function cameraAt(now, state, aux) {
+    var aspect = cssW / cssH, act = aux && aux.act, fc = act && act.camera && act.camera.pos ? act.camera : null;
+    if (fc && !free.on) { free.on = true; free.from = camNow && !act.cut && !reduce ? { pos: cam.pos.slice(), at: cam.at.slice(), up: cam.up.slice(), fov: cam.fov || FOV } : null; free.t0 = free.from ? now : -1e9; }
+    else if (!fc && free.on) { free.on = false; if (free.last && !(act && act.cut) && !reduce && vec3.len(vec3.sub(free.last.pos, shotPose(cam.shot, cam.opts, aspect, true).pos)) < 80) { cam.from = free.last; cam.t0 = now; }   /* from far off (the park, the open sky) it is a cut */ else { cam.from = null; cam.t0 = -1e9; } free.last = null; dirty = true; }
     if (cam.pending && !(state && state.flight)) { var p = cam.pending; cam.pending = null; startShot(p.name, p.opts, now); }
-    var to = shotPose(cam.shot, cam.opts, aspect, true), t = reduce ? 1 : clamp((now - cam.t0) / 800, 0, 1), e = smooth(t);
+    var to = shotPose(cam.shot, cam.opts, aspect, !fc), t = reduce ? 1 : clamp((now - cam.t0) / 800, 0, 1), e = smooth(t);
     var c = cam.from && t < 1 ? { pos: vec3.lerp(cam.from.pos, to.pos, e), at: vec3.lerp(cam.from.at, to.at, e), up: vec3.norm(vec3.lerp(cam.from.up, to.up, e)) } : to;
     cam.easing = t < 1 && !!cam.from; cam.pos = c.pos; cam.at = c.at; cam.up = c.up;
     var fovTo = shotFov(cam.shot, aspect), fovFrom = cam.from && cam.from.fov ? cam.from.fov : fovTo; cam.fov = t < 1 ? fovFrom + (fovTo - fovFrom) * e : fovTo;
+    free.k = 0;
+    if (fc) {
+      var fk = fc.k === undefined ? 1 : clamp(fc.k, 0, 1), fu = fc.up || [0, 1, 0], ft = free.from ? clamp((now - free.t0) / 900, 0, 1) : 1, fe = 1 - (1 - ft) * (1 - ft) * (1 - ft), ffov = fc.fov || cam.fov;
+      if (fk < 1) c = { pos: vec3.lerp(c.pos, fc.pos, fk), at: vec3.lerp(c.at, fc.at, fk), up: vec3.norm(vec3.lerp(c.up, fu, fk)) }; else c = { pos: [fc.pos[0], fc.pos[1], fc.pos[2]], at: [fc.at[0], fc.at[1], fc.at[2]], up: [fu[0], fu[1], fu[2]] };
+      ffov = cam.fov + (ffov - cam.fov) * fk;
+      if (ft < 1) { c = { pos: vec3.lerp(free.from.pos, c.pos, fe), at: vec3.lerp(free.from.at, c.at, fe), up: vec3.norm(vec3.lerp(free.from.up, c.up, fe)) }; ffov = free.from.fov + (ffov - free.from.fov) * fe; }
+      cam.fov = ffov; cam.pos = c.pos; cam.at = c.at; cam.up = c.up; cam.easing = cam.easing || ft < 1; free.k = fk;
+      free.last = { pos: c.pos.slice(), at: c.at.slice(), up: c.up.slice(), fov: ffov };
+    }
     mat4.perspective(proj, cam.fov, aspect, NEAR, FAR); mat4.lookAt(view, c.pos, c.at, c.up);
     mat4.mul(VPsky, proj, view); mat4.invert(IVPsky, VPsky);
-    var sway = (reduce || paused || opts.still) ? 0 : 0.4 * Math.PI / 180 * Math.sin(now / 1000 * 2 * Math.PI * 0.13);
+    var sway = (reduce || paused || opts.still || fc) ? 0 : 0.4 * Math.PI / 180 * Math.sin(now / 1000 * 2 * Math.PI * 0.13);
     if (sway) mat4.mul(view, mat4.rotZ(sway), view);
     mat4.mul(VP, proj, view); mat4.invert(IVP, VP);
     var f = vec3.norm(vec3.sub(c.at, c.pos));
-    camNow = { pos: c.pos, at: c.at, fwd: f, yaw: Math.atan2(f[0], f[2]), pitch: Math.asin(clamp(f[1], -1, 1)), shot: cam.shot, aspect: aspect, fov: cam.fov,
+    camNow = { pos: c.pos, at: c.at, fwd: f, yaw: Math.atan2(f[0], f[2]), pitch: Math.asin(clamp(f[1], -1, 1)), shot: cam.shot, aspect: aspect, fov: cam.fov, free: !!fc,
       right: [view[0], view[4], view[8]], up: [view[1], view[5], view[9]] };
     return camNow;
   }
@@ -1041,17 +1055,26 @@ function create(glCanvas, overlayCanvas, opts) {
     return o;
   }
   var poses = [];
-  function placePieces(state) {
+  var UPR = mat4.create();
+  function placePieces(state, aux) {
     var n = [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]], s, t, i, sunx = env.sun.dir, dec = own.marks; nMark = 0; poses.length = 0;
+    var ap = aux && aux.act && aux.act.pieces && aux.act.pieces.m ? aux.act.pieces : null, apk = ap ? clamp(ap.k || 0, 0, 1) : 0;   /* Act 2: the pieces where the topple has them */
     var pawnsOn = layers.pawns || layers.lift;
     var pcs = state.pieces || [];
     for (i = 0; i < pcs.length; i++) {
       var p = pcs[i], o = piecePose(state, p); poses[p.id] = o; if (!o.on) continue;
+      var am = ap ? ap.m[p.id] : undefined; if (am === null) { o.gone = true; continue; }
       var D = own.pieces[p.side][o.type]; if (!D) continue; var k = n[p.side][o.type]++; if (k >= D.instances) continue;
-      mat4.trs(TMP, o.x, o.y, o.z, p.side === 0 ? 0 : Math.PI, o.s); D.setMatrix(k, TMP);
+      mat4.trs(TMP, o.x, o.y, o.z, p.side === 0 ? 0 : Math.PI, o.s);
+      var onBoard = true;
+      if (am) { if (apk > 0) { mat4.trs(UPR, o.x, o.y, o.z, p.side === 0 ? 0 : Math.PI, o.s); for (var q = 0; q < 16; q++) TMP[q] = am[q] + (UPR[q] - am[q]) * apk; } else TMP.set(am);
+        /* where its middle is now: the blot follows it, and is drawn only while the piece is on or just above the board */
+        var hh = HEIGHT[o.type] * 0.5, mx0 = TMP[12] + TMP[4] * hh, my0 = TMP[13] + TMP[5] * hh, mz0 = TMP[14] + TMP[6] * hh, low = Math.min(TMP[13], TMP[13] + TMP[5] * hh * 2);
+        onBoard = low < 0.4 && low > -0.4 && mx0 > BOARD.x0 && mx0 < BOARD.x1 && mz0 > BOARD.z0 && mz0 < BOARD.z1; o = { x: mx0, y: Math.max(0, low), z: mz0, s: o.s, a: o.a, type: o.type, on: true, lying: TMP[5] < 0.7 }; poses[p.id] = o; }
+      D.setMatrix(k, TMP);
       var hi = focusPiece === p.id ? 1.12 : 1; D.setTint(k, [hi, hi, hi, o.a]);
-      if (nMark < 70) {   /* the contact blot, and on Lite a soft blob thrown away from the sun */
-        var r = BASE_R[o.type] * o.s, fade = clamp(1 - o.y * 1.3, 0, 1) * o.a;
+      if (nMark < 70 && onBoard) {   /* the contact blot, and on Lite a soft blob thrown away from the sun */
+        var r = BASE_R[o.type] * o.s * (o.lying ? 1.5 : 1), fade = clamp(1 - o.y * 1.3, 0, 1) * o.a;
         putMark(dec, nMark++, 7, o.x, 0.004, o.z, r * 2.9, r * 2.9, [env.shadowTint[0] * 0.5, env.shadowTint[1] * 0.5, env.shadowTint[2] * 0.6, 0.55 * fade]);
         if (!E.shadow || hasCut(3)) { var hgt = HEIGHT[o.type] * o.s, l = Math.hypot(sunx[0], sunx[2]) || 1, off = Math.min(1.2, hgt * 0.5 * l / Math.max(0.25, sunx[1]));
           putMark(dec, nMark++, 7, o.x - sunx[0] / l * (off + o.y * 0.5), 0.005, o.z - sunx[2] / l * (off + o.y * 0.5), r * 2.4 + off * 1.6, r * 2.6, [env.shadowTint[0] * 0.6, env.shadowTint[1] * 0.6, env.shadowTint[2] * 0.7, 0.32 * o.a], Math.atan2(-sunx[2], sunx[0])); }
@@ -1227,13 +1250,14 @@ function create(glCanvas, overlayCanvas, opts) {
       var P = E.progFor(D.material.kind, D.material, variant, D.joints > 0); if (!P) continue;
       if (!variant) setState(D.material, layer); E.draw(D, P, G, variant); }
   }
+  var noShadow = false, actNow = null;
   function render(now, state, target, tw, th2) {
     var T = TIERS[S.tier], w = target ? tw : W, h = target ? th2 : H, i, D, lists = { sky: [], solid: [], clear: [], front: [] }, partSky = false;
     E.calls = 0; E.tris = 0; stats.passes = 0;
     for (i = 0; i < drawables.length; i++) { D = drawables[i]; if (!D.visible) continue; if (D.layer === 'sky' && !D.own) partSky = true; (lists[D.layer] || lists.solid).push(D); }
     if (partSky) lists.sky = lists.sky.filter(function (d) { return !d.own; });
     lists.clear.sort(function (a, b) { return (a.ord === undefined ? 100 : a.ord) - (b.ord === undefined ? 100 : b.ord); });
-    var sun = env.sun.dir, shOn = !!E.shadow && !hasCut(3), tsec = (reduce || opts.still) ? 0 : (now / 1000) % 3600;
+    var sun = env.sun.dir, shOn = !!E.shadow && !hasCut(3) && !noShadow, tsec = (reduce || opts.still) ? 0 : (now / 1000) % 3600;
     /* the shadow map, fitted to the board box and the two perches; drawn again only when something has moved */
     if (shOn) {
       var c = [-0.8, 2.6, 0], up = Math.abs(sun[1]) > 0.97 ? [1, 0, 0] : [0, 1, 0], LV = mat4.lookAt(mat4.create(), vec3.add(c, vec3.scale(sun, 40)), c, up);
@@ -1284,7 +1308,7 @@ function create(glCanvas, overlayCanvas, opts) {
 
   /* ---- the frame ---- */
   function auxSig(a) { if (!a) return ''; var b = a.brk || {}, s = a.guessSeeds, n = 0; if (s) for (var i = 0; i < s.length; i++) n += s[i].n * (i + 3) + s[i].to;
-    return [b.stage, b.dialogue, b.line, b.cue ? b.cue.n + b.cue.name : '', b.t > 0 && b.stage !== 'off' && b.stage !== undefined ? Math.round(b.t / 16) : '', a.say ? a.say.t0 : '', a.poster, s ? s.length + ':' + n : ''].join('|'); }
+    return [b.stage, b.dialogue, b.line, b.cue ? b.cue.n + b.cue.name : '', b.t > 0 && b.stage !== 'off' && b.stage !== undefined ? Math.round(b.t / 16) : '', a.say ? a.say.t0 : '', a.poster, s ? s.length + ':' + n : '', a.act ? a.act.mode + (a.act.noShadow ? 'n' : '') : ''].join('|'); }
   function makeFrame(state, aux, now, jumped) {
     return { state: state, aux: aux || {}, now: now, dt: jumped || last.now === 0 ? 0 : Math.min(250, now - last.now), env: env,
       camera: { pos: camNow.pos, yaw: camNow.yaw, pitch: camNow.pitch, shot: cam.shot, aspect: camNow.aspect, fov: camNow.fov }, cursor: cursor, selection: selection,
@@ -1303,13 +1327,14 @@ function create(glCanvas, overlayCanvas, opts) {
     /* the X-ray eases in and out over 600 ms; a cut under reduced motion */
     var want = anyLayer() ? 1 : 0; if (want !== xrayTarget) { xrayTarget = want; xrayFrom = xray; xrayT0 = now; }
     var xr = reduce ? 1 : clamp((now - xrayT0) / 600, 0, 1); xray = mixn(xrayFrom, xrayTarget, xr); var fading = xr < 1 && xray !== xrayTarget; if (!fading) xray = xrayTarget;
-    var sig = auxSig(aux), changed = dirty || state.rev !== last.rev || sig !== last.auxSig || fading || xray !== last.xray || cam.pending || jumped;
+    var act = aux && aux.act ? aux.act : null; actNow = act; noShadow = !!(act && act.noShadow);
+    var sig = auxSig(aux), changed = dirty || state.rev !== last.rev || sig !== last.auxSig || fading || xray !== last.xray || cam.pending || jumped || !!(act && act.moving) || (free.on && !(act && act.camera));
     var idle = !paused && !reduce && !opts.still;
     if (!changed && !cam.easing && !last.partsMoving && !(idle && now - last.drawAt >= 50) && !(now - cam.t0 < 850)) { res.animating = idle; res.introDone = env.intro ? !!env.intro.done : true; return res; }
-    cameraAt(now, state);
-    /* the world sets the light first */
+    cameraAt(now, state, aux);
+    /* the world sets the light first: each part that has an env is handed the one before it, and the last one stands */
     var e2 = null, k, p;
-    for (k = 0; k < PARTS.length; k++) { p = PARTS[k]; if (p.env && partState[p.name] && partState[p.name].ok) { try { e2 = p.env(state, now, aux || {}); } catch (err) { e2 = null; } } }
+    for (k = 0; k < PARTS.length; k++) { p = PARTS[k]; if (p.env && partState[p.name] && partState[p.name].ok) { try { var er = p.env(state, now, aux || {}, e2); if (er) e2 = er; } catch (err) { if (!partState[p.name].envWarned) { partState[p.name].envWarned = true; if (window.console) console.error('BBScene: part ' + p.name + ' failed in env: ' + (err && err.message)); } } } }
     var de = defaultEnv(K, now); if (e2) { for (var key in de) if (e2[key] === undefined) e2[key] = de[key]; if (!e2.spots) e2.spots = de.spots; if (!e2.intro) e2.intro = de.intro; env = e2; } else env = de;
     if (opts.intro === false || reduce) env.intro = { t: env.intro.t, done: true };
     var frame = makeFrame(state, aux, now, jumped), moving = false;
@@ -1318,7 +1343,7 @@ function create(glCanvas, overlayCanvas, opts) {
       moving = moving || ps.moving; }
     /* B's own things */
     var intro = env.intro && !env.intro.done ? smooth((env.intro.t - 2000) / 1000) : 1, glass = (layers.pawns || layers.lift) ? mixn(1, 0.55, xray) : 1;
-    placePieces(state); buildLayers(state, aux, now); lbEnd();
+    placePieces(state, aux); buildLayers(state, aux, now); lbEnd();
     own.marks.count = nMark; own.marks.visible = nMark > 0; own.under.count = nUnder; own.under.visible = nUnder > 0 && glass < 1; own.cols.count = nCol; own.cols.visible = nCol > 0;
     own.plate.visible = glass < 1; own.board.layer = glass < 1 ? 'clear' : 'solid'; own.board.setUniform('uGlass', glass);
     var od = [own.furn, own.board, own.marks]; for (k = 0; k < od.length; k++) od[k].fade = intro;
@@ -1328,7 +1353,7 @@ function create(glCanvas, overlayCanvas, opts) {
     frames++; res.drew = true; dirty = false;
     last.rev = state.rev; last.xray = xray; last.view = state.view; last.head = state.head; last.seed = state.seed; last.auxSig = sig; last.drawAt = now; last.partsMoving = moving; last.frame = frame;
     govern(now); last.now = now;
-    res.animating = idle || moving || cam.easing || fading || !!cam.pending; res.introDone = !!env.intro.done;
+    res.animating = idle || moving || cam.easing || fading || !!cam.pending || !!(act && act.moving); res.introDone = !!env.intro.done;
     return res;
   }
 
@@ -1414,10 +1439,11 @@ function create(glCanvas, overlayCanvas, opts) {
     var res = { animating: false, drew: false, introDone: true }, c = c2d;
     if ((glCanvas.clientWidth || cssW) !== cssW || (glCanvas.clientHeight || cssH) !== cssH || !flat.sized) { resize(); flat.sized = true; }
     var jumped = last.view >= 0 && (Math.abs(state.view - last.view) > 1 || Math.abs(state.head - last.head) > 1), sig = auxSig(aux);
-    if (!dirty && state.rev === last.rev && sig === last.auxSig) return res;
+    var actF = aux && aux.act ? aux.act : null, apF = actF && actF.pieces && actF.pieces.m ? actF.pieces.m : null;
+    if (!dirty && state.rev === last.rev && sig === last.auxSig && !(actF && actF.moving)) return res;
     flatLayout(); xray = anyLayer() ? 1 : 0;
     var k, p, e2 = null, i, q, s = flat.s, M = flatMap;
-    for (k = 0; k < PARTS.length; k++) { p = PARTS[k]; if (p.env) { try { e2 = p.env(state, now, aux || {}); } catch (err) { e2 = null; } } }
+    for (k = 0; k < PARTS.length; k++) { p = PARTS[k]; if (p.env) { try { var er = p.env(state, now, aux || {}, e2); if (er) e2 = er; } catch (err) { } } }
     var de = defaultEnv(K, now); if (e2) { for (var key in de) if (e2[key] === undefined) e2[key] = de[key]; env = e2; } else env = de; env.intro = { t: 1e9, done: true };
     camNow = { pos: [0, 30, 0], yaw: 0, pitch: -Math.PI / 2, aspect: cssW / cssH, right: [1, 0, 0], up: [0, 0, -1] };
     var frame = makeFrame(state, aux, now, jumped); frame.camera.shot = 'above';
@@ -1462,8 +1488,13 @@ function create(glCanvas, overlayCanvas, opts) {
       line(p.path.map(function (sq) { return sqXZ(sq); }), rgba(SET.ink, 0.6), 1.2); line([sqXZ(p.origin), sqXZ(p.square)], COL.leaf, 2); }
     /* the pieces, back to front */
     labels.length = 0; poses.length = 0;
-    var order = (state.pieces || []).map(function (pc) { var o = piecePose(state, pc, true); poses[pc.id] = o; var m = M(o.x, o.z); return { p: pc, o: o, m: m }; }).filter(function (e) { return e.o.on; }).sort(function (a, b2) { return a.m[1] - b2.m[1]; });
+    /* Act 2 on the flat board: a piece the topple has is drawn where its middle is, turned the way it fell, at 80 per cent; one gone into the cloud is not drawn */
+    var order = (state.pieces || []).map(function (pc) { var o = piecePose(state, pc, true), am = apF ? apF[pc.id] : undefined, e = { p: pc, o: o, lie: null };
+      if (am === null && o.on) { o.on = false; o.gone = true; }
+      else if (am && o.on) { var hh = HEIGHT[o.type] * 0.5; o.x = am[12] + am[4] * hh; o.z = am[14] + am[6] * hh; if (am[5] < 0.7) { var a0 = M(0, 0), a1 = M(am[4], am[6]); e.lie = Math.atan2(a1[0] - a0[0], -(a1[1] - a0[1])); } }
+      poses[pc.id] = o; e.m = M(o.x, o.z); return e; }).filter(function (e) { return e.o.on; }).sort(function (a, b2) { return a.m[1] - b2.m[1]; });
     for (i = 0; i < order.length; i++) { var en = order[i], kk = s * 0.64 * en.o.s, lifted = selection >= 0 && en.p.alive && en.p.square === selection ? s * 0.14 : 0;
+      if (en.lie !== null) { c.save(); c.translate(en.m[0], en.m[1]); c.rotate(en.lie); c.globalAlpha = 0.8; flatPiece(c, en.o.type, en.p.side, 0, s * 0.3, kk, 0.8, false); c.restore(); continue; }
       c.fillStyle = rgba(env.shadowTint, 0.28); c.beginPath(); c.ellipse(en.m[0] + 1.5, en.m[1] + s * 0.36, BASE_R[en.o.type] * kk * 1.1, BASE_R[en.o.type] * kk * 0.4, 0, 0, 7); c.fill();
       flatPiece(c, en.o.type, en.p.side, en.m[0], en.m[1] + s * 0.36 - lifted, kk, layers.lift && en.p.type === 1 ? 0.45 : 1, pawnsOn && en.p.type !== 1);
       if (layers.trails && en.p.alive && en.p.travel > 0 && focusPiece === en.p.id) labels.push({ px: true, p: [en.m[0] + s * 0.3, en.m[1] - s * 0.3], text: en.p.travel + ' · ' + en.p.net, col: COL.ink, size: 10 }); }
@@ -1512,8 +1543,8 @@ function create(glCanvas, overlayCanvas, opts) {
   S.setTier = function (t) { setTier(t, true); };
   S.setShot = function (name, o) { if (!SHOT[name]) return false; if (S.kind === '2d') { cam.shot = 'above'; return name === 'above'; }
     var now = last.now || 0; if (last.frame && last.frame.state && last.frame.state.flight && !(o && o.instant)) { cam.pending = { name: name, opts: o }; return true; } return startShot(name, o, now); };
-  S.orbit = function (dx, dy) { if (SHOT[cam.shot].fixed) return; cam.yawOff = clamp(cam.yawOff - dx * 0.006, -50 * Math.PI / 180, 50 * Math.PI / 180); cam.pitchOff = clamp(cam.pitchOff + dy * 0.006, -1, 1); dirty = true; };
-  S.zoom = function (f) { cam.zoom = clamp(cam.zoom * f, 0.6, 1.6); dirty = true; };
+  S.orbit = function (dx, dy) { if (SHOT[cam.shot].fixed || free.on) return; cam.yawOff = clamp(cam.yawOff - dx * 0.006, -50 * Math.PI / 180, 50 * Math.PI / 180); cam.pitchOff = clamp(cam.pitchOff + dy * 0.006, -1, 1); dirty = true; };
+  S.zoom = function (f) { if (free.on) return; cam.zoom = clamp(cam.zoom * f, 0.6, 1.6); dirty = true; };
   S.setLayers = function (o) { if (!o) return; for (var k in o) if (k in layers) layers[k] = !!o[k]; if (o.lift) layers.pawns = true; if (o.crr) layers.clock = true; dirty = true; };
   S.setCursor = function (sq) { cursor = sq >= 0 && sq < 64 ? sq | 0 : -1; dirty = true; };
   S.setSelection = function (sq, tg) { selection = sq >= 0 && sq < 64 ? sq | 0 : -1; targets = selection >= 0 && tg ? tg.slice() : []; dirty = true; };
@@ -1551,7 +1582,8 @@ function create(glCanvas, overlayCanvas, opts) {
     var pc = {}; if (own) for (var s2 = 0; s2 < 2; s2++) for (var t = 1; t <= 6; t++) pc[K.LIVERY[s2] + ' ' + K.TYPE_KEY[t]] = own.pieces[s2][t].tris;
     return { kind: S.kind, tier: S.tier, drawCalls: stats.calls, triangles: stats.tris, shadowCalls: stats.shadowCalls || 0, trianglesSubmitted: stats.submitted || 0, callsByPart: stats.by || {}, passes: stats.passes, shadow: E && E.shadow && !hasCut(3) ? E.shadow.size : 0, pixels: W * H, frames: frames, dpr: dpr, quality: quality,
       shot: cam.shot, xray: xray, layers: L, parts: parts, cuts: cutsNow(), pieceTriangles: pc, trialMs: S.trialMs, chosen: chosen, lost: lost, size: [cssW, cssH], partState: partState,
-      camera: camNow ? { pos: camNow.pos, at: camNow.at } : null, jumped: last.frame ? last.frame.jumped : false, instancing: E ? E.instancing : false };
+      camera: camNow ? { pos: camNow.pos, at: camNow.at, fov: camNow.fov, free: !!camNow.free, k: free.k } : null,
+      shadowOn: !!(E && E.shadow) && !hasCut(3) && !noShadow, act: actNow ? { mode: actNow.mode, t: actNow.t, noShadow: !!actNow.noShadow, pieces: !!actNow.pieces, free: free.on } : null, poses: poses, jumped: last.frame ? last.frame.jumped : false, instancing: E ? E.instancing : false };
   };
   if (S.kind === 'none') { var noop = function () { }; S.draw = function () { return { animating: false, drew: false, introDone: true }; }; S.resize = noop; }
   return S;
@@ -1560,5 +1592,5 @@ function create(glCanvas, overlayCanvas, opts) {
 window.BBScene = { register: register, create: create, parts: PARTS,
   /* for tests and for the other engineers' Node tests: the pure builders */
   builders: { lathe: lathe, extrude: extrude, box: box, sphere: sphere, tube: tube, quad: quad, grid: function (nx, ny) { return grid(nx, ny, 1, 1); }, merge: merge, transform: transform, paint: paint, ribbonSpec: ribbonSpec },
-  mat4: mat4, vec3: vec3, quat: quat, buildPiece: buildPiece, SHOTS: SHOT, TIERS: TIERS };
+  mat4: mat4, vec3: vec3, quat: quat, buildPiece: buildPiece, SHOTS: SHOT, TIERS: TIERS, PIECE_H: HEIGHT, PIECE_R: BASE_R, BOARD: BOARD };
 })();

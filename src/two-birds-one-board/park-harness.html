@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Park harness: Two Birds, One Board (not shipped)</title>
+<style>
+  html, body { margin: 0; background: #fffdf8; color: #14202a; font: 14px/1.4 Georgia, serif; }
+  #wrap { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  #ov { pointer-events: none; }
+  #plate { display: none; }
+  #bar { position: fixed; left: 0; bottom: 0; background: rgba(255, 253, 248, 0.9); padding: 3px 6px; font: 12px/1.3 monospace; }
+</style>
+</head>
+<body>
+<!-- Not shipped. The park of the prologue, driven by BBPark.camera(t) and a hand-made aux.act, on the real scene, birds and world.
+     Queries: q=0|1|2 (tier)   t=milliseconds of park time (a fixed clock; without it the prologue plays and loops)
+              park=0 (act.park = 0)   noact (aux.act absent)   nopark (park.js not loaded)   birds=0 (no stand-in birds)
+              plate=0..3 (draw that plate on a 2D canvas instead)   pawn=1 who=-1|0|1 (for plate 2)   bar=0   keep   nogl
+     Until birds.js places the birds from act.birds, two stand-in birds are drawn here on SPOTS.perch, so the picture can be judged.
+     Until scene.js has its free camera, the camera is driven through a test shot, as the addendum allows (3.8). The handle is window.HARNESS. -->
+<div id="wrap"><canvas id="gl"></canvas><canvas id="ov"></canvas><canvas id="plate"></canvas></div>
+<div id="bar"></div>
+<script>
+(function () {
+  var q = {}; location.search.replace(/^\?/, '').split('&').forEach(function (kv) { if (!kv) return; var i = kv.indexOf('='); q[decodeURIComponent(i < 0 ? kv : kv.slice(0, i))] = i < 0 ? '' : decodeURIComponent(kv.slice(i + 1)); });
+  window.HQ = q;
+  var list = ['mock-state.js', 'shaders.js', 'scene.js', 'birds.js', 'world.js']; if (!('nopark' in q)) list.push('park.js');
+  list.forEach(function (src) { document.write('<script src="' + src + '"><\/script>'); });
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var q = window.HQ, M = window.BBMock; if (!window.BBCore) window.BBCore = { K: M.K };
+  var K = window.BBCore.K, P = window.BBPark, bar = document.getElementById('bar'); if (q.bar === '0') bar.style.display = 'none';
+  var H = window.HARNESS = { frames: 0, errors: [], last: null, K: K };
+  window.addEventListener('error', function (e) { H.errors.push(String(e.message)); });
+
+  if (q.plate !== undefined && P) {   /* the painted plates, alone */
+    var pc = document.getElementById('plate'), r = Math.min(window.devicePixelRatio || 1, 2); pc.style.display = 'block'; document.getElementById('gl').style.display = 'none';
+    H.plate = function (i, o) { pc.width = Math.round(pc.clientWidth * r); pc.height = Math.round(pc.clientHeight * r); var c = pc.getContext('2d'); c.setTransform(r, 0, 0, r, 0, 0); P.plate(c, pc.clientWidth, pc.clientHeight, i, o || {}); H.frames++; return pc; };
+    try { H.plate(+q.plate, { pawn: +q.pawn || 0, who: q.who === undefined ? -1 : +q.who }); } catch (e) { H.errors.push(String(e && e.stack || e)); console.error(e); }
+    H.frames = 3; return;
+  }
+
+  /* two stand-in birds, harness only: a turned body, a head, a tail and a bill, in the two birds' colours */
+  var realBirds = !!(window.BBBirds && window.BBBirds.FLIGHT);   // birds.js after the flight work reads act.birds itself
+  if (P && q.birds !== '0' && !realBirds) BBScene.register({ name: 'standin', d: null,
+    init: function (ctx) { this.d = null; if (ctx.tier === 0) return; var m4 = ctx.mat4, me = this; me.d = [];
+      [[['#8a6a48', '#d9622b', '#e9dcc0'], 1.0], [['#5d8fb8', '#e6c84a', '#f4f0e2'], 0.84]].forEach(function (b, side) {
+        var c = b[0], s = b[1], body = ctx.paint(ctx.transform(ctx.sphere(1, 20), m4.compose(m4.translation(0, 1.25, -0.1), m4.rotX(-0.5), m4.scaling(0.95, 1.05, 1.45))), function (x, y, z) { return z > 0.15 && y > 0.75 ? c[1] : z > -0.1 && y < 1.2 ? c[2] : c[0]; });
+        var head = ctx.paint(ctx.transform(ctx.sphere(0.72, 16), m4.translation(0, 2.45, 0.62)), function (x, y, z) { return side === 0 ? (z > 0.55 && y < 2.75 ? c[1] : c[0]) : (y > 2.72 ? c[0] : z > 0.2 ? c[2] : c[0]); });
+        var tail = ctx.paint(ctx.transform(ctx.box(0.28, 0.07, 1.1), m4.compose(m4.translation(0, 0.75, -1.9), m4.rotX(0.5))), side ? c[0] : '#6d5238');
+        var bill = ctx.paint(ctx.transform(ctx.lathe([[0.13, 0], [0, 0.45]], 6), m4.compose(m4.translation(0, 2.42, 1.3), m4.rotX(Math.PI / 2))), '#3a2a1c');
+        var d = ctx.drawable({ mesh: ctx.mesh(ctx.merge([body, head, tail, bill])), material: ctx.material('wash', { base: [1, 1, 1], noise: 0.3 }), outline: true, xray: 'keep' });
+        d.setMatrix(0, m4.compose(m4.translation(P.SPOTS.perch[side][0], P.SPOTS.perch[side][1], P.SPOTS.perch[side][2]), m4.rotY(P.SPOTS.perchYaw[side]), m4.scaling(s))); me.d.push(d); }); },
+    update: function (frame) { var on = !!(frame.aux.act && frame.aux.act.park > 0); if (this.d) this.d.forEach(function (d) { d.visible = on; }); return false; },
+    dbg: function () { return {}; } });
+
+  /* a last part that only listens: the env every part was handed this frame */
+  BBScene.register({ name: 'zspy', init: function () { }, update: function (frame) { H.env = frame.env; return false; }, dbg: function () { return {}; } });
+  var gl = document.getElementById('gl'), ov = document.getElementById('ov');
+  var scene = BBScene.create(gl, ov, { tier: q.q === undefined ? 1 : +q.q, keep: 'keep' in q, noGL: 'nogl' in q, reduce: 'reduce' in q, still: true, intro: false, colours: K.COL });
+  var got = M.get(q.state || 'start-think'), fixedT = q.t !== undefined ? +q.t : null, t0 = performance.now();
+  H.scene = scene; H.state = got.state; H.park = q.park === undefined ? 1 : +q.park; H.noact = 'noact' in q;
+  H.t = function () { return fixedT === null ? (performance.now() - t0) % 34000 : fixedT; };
+  H.setT = function (t) { fixedT = t; };
+  H.act = function (t) { return { mode: H.park ? 'park' : 'cage', t: t, park: H.park, veil: 0, camera: P && H.park ? P.camera(t) : null,   /* park off is the cage: since the world part began to read act.mode and the eye's distance, an act that says park with the park off is a state the director never makes */ birds: realBirds && P && q.birds !== '0' ? [0, 1].map(function (i) { return { name: 'perch', root: P.SPOTS.perch[i].slice(), yaw: P.SPOTS.perchYaw[i], pitch: 0, roll: 0, fly: 0, flap: 0, fold: 1, tailFan: 0, gaze: P.SPOTS.table.slice(), bill: 0, crest: 0, ruffle: 0, crouch: 0 }; }) : null, pieces: null, dome: 0, line: -1, sing: null, duet: null, noShadow: true, moving: true }; };
+  H.drawOnce = function (t) {
+    t = t === undefined ? H.t() : t; var aux = {}, k; for (k in got.aux) aux[k] = got.aux[k];
+    if (!H.noact) { aux.act = H.act(t);
+      if (P && H.park) { var c = aux.act.camera; BBScene.SHOTS.parkTest = { pos: c.pos, at: c.at, up: c.up, fixed: true, fov: c.fov }; scene.setShot('parkTest', { instant: true }); } }
+    got.state.rev = (got.state.rev || 0) + 1;
+    H.last = scene.draw(got.state, t, aux); H.aux = aux; return H.last; };
+  /* the box of a named thing of the park, in CSS pixels of the picture */
+  H.boxPx = function (id) { var b = typeof id === 'string' ? P.part.box(id) : id; if (!b) return null; var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, ok = true;
+    for (var i = 0; i < 8; i++) { var p = scene.projectPoint([i & 1 ? b.max[0] : b.min[0], i & 2 ? b.max[1] : b.min[1], i & 4 ? b.max[2] : b.min[2]]); if (p.x < -9000) ok = false; x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+    return { x0: x0, y0: y0, x1: x1, y1: y1, ok: ok }; };
+  H.size = function () { return [gl.clientWidth, gl.clientHeight]; };
+  window.addEventListener('resize', function () { scene.resize(); });
+  function loop() { try { H.drawOnce(); H.frames++; } catch (err) { H.errors.push(String(err && err.stack || err)); if (window.console) console.error(err); }
+    if (H.frames % 20 === 0 && q.bar !== '0') { var d = scene.dbg(); bar.textContent = d.kind + ' tier ' + d.tier + '  calls ' + d.drawCalls + '  tris ' + d.triangles + '  t ' + Math.round(H.t()); }
+    requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

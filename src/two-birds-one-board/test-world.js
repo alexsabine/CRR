@@ -55,7 +55,19 @@ function stateAt(phase, extra) { const s = clone(M.states.middle); s.slow.phase 
     let same = true, lo = 99, hi = 0; for (const h of hs) { const p = W.starPlace(h), q = W.starPlace(h); if (p.az !== q.az || p.alt !== q.alt) same = false; lo = Math.min(lo, p.alt); hi = Math.max(hi, p.alt); }
     for (let i = 0; i < 20000; i++) { const p = W.starPlace(rnd()); lo = Math.min(lo, p.alt); hi = Math.max(hi, p.alt); if (!(p.az >= 0 && p.az < 360)) same = false; }
     ok(same, '3 starPlace is the same for the same h');
-    ok(lo >= 25 && hi <= 80, '3 alt from 25 to 80 degrees', lo.toFixed(2) + ' to ' + hi.toFixed(2));
+    ok(lo >= -32 && lo < -25 && hi <= 80 && hi > 70, '3 alt from -32 to 80 degrees (Act 2, 9.1: the places now reach below the horizon, where the home camera looks)', lo.toFixed(2) + ' to ' + hi.toFixed(2));
+    { let band = 0, above = 0, below = 0; for (const h of hs) { const a = W.starPlace(h).alt; if (a >= -8 && a <= 30) band++; else if (a > 30) above++; else below++; }
+      let win = 0; for (const h of hs) { const p = W.starPlace(h); if (p.alt >= -31 && p.alt <= -3 && p.az >= 129 && p.az <= 231) win++; }
+      ok(win >= 350 && win <= 460 && above >= 100 && above <= 180, '3 four places in ten are in the home window (3 to 31 degrees under the horizon, behind the cage), the rest around and above', win + ' in the window, ' + band + ' between -8 and +30, ' + above + ' above, ' + below + ' below -8, of 1,000'); }
+    { const e1 = W.env({ slow: { phase: 0.5 } }, 0, {}, {}), e2 = W.env({ slow: { phase: 0.65 } }, 0, {}, {}), e3 = W.env({ slow: { phase: 0.9 } }, 0, {}, {});
+      ok(e1.starNight === 0 && Math.abs(e2.starNight - 0.4) < 1e-9 && e2.night === 0 && e3.starNight === 1 && Math.abs(e3.night - 2 / 3) < 1e-9, '3 env.starNight ramps from phase 0.55 to 0.8; night itself is unchanged', [e1.starNight, e2.starNight, e2.night, e3.starNight, e3.night.toFixed(3)].join(' ')); }
+    /* Act 2: the dome's petals, and the opening clock */
+    { const L = W.layout(), DH = M.K.DOME_H, clear = u => { let least = 1e9; for (let i = 0; i < 8; i++) { const a = W.petalOpen(i, u) * W.PETAL_DEG * Math.PI / 180; for (let k = 0; k <= 24; k++) { const sp = k / 24, rho = W.domeRho(sp); for (const zf of [-1, 0, 1]) { const x = L.R * rho, y = L.wallTop + DH * sp, z = zf * L.R * Math.tan(Math.PI / 8) * rho;
+          const x2 = L.R + (x - L.R) * Math.cos(a) + (y - L.wallTop) * Math.sin(a); least = Math.min(least, Math.hypot(x2, z)); } } } return least; };
+      ok(clear(0) < 0.5 && clear(1) > 8 && W.petalOpen(0, 0) === 0 && W.petalOpen(7, 1) === 1 && W.petalOpen(0, 0.3) > W.petalOpen(7, 0.3), '15 dome: shut, its wires meet over the board; open, a ray straight up from the board centre passes no wire by less than 8 units; the petals open in turn', clear(0).toFixed(3) + ' and ' + clear(1).toFixed(2) + ' units'); }
+    { const mem = {}; W.env({}, 0, {}, mem); W.env({}, 4000, {}, mem); const done = W.env({}, 4016, {}, mem).intro.done;
+      const park = W.env({}, 4032, { act: { mode: 'park', t: 100 } }, {}).intro.done, early = W.env({}, 0, { act: { mode: 'ascent', t: 4000 } }, {}).intro, late = W.env({}, 0, { act: { mode: 'ascent', t: 5600 } }, {}).intro;
+      ok(park && early.done && !late.done && Math.abs(late.t - 600) < 1e-9, '15 the intro is done while the act is in the park or under the cloud, and runs again from ascent 5,000', 'ascent 5,600 gives intro t ' + late.t); }
     const D = Math.PI / 180, v = hs.map(h => { const p = W.starPlace(h); return [Math.cos(p.az * D) * Math.cos(p.alt * D), Math.sin(p.alt * D), Math.sin(p.az * D) * Math.cos(p.alt * D)]; }), lim = Math.cos(0.5 * D); let close = 0;
     for (let i = 0; i < 1000; i++) for (let j = i + 1; j < 1000; j++) if (v[i][0] * v[j][0] + v[i][1] * v[j][1] + v[i][2] * v[j][2] > lim) close++;
     ok(close <= 12, '3 of 1,000 stars, pairs within 0.5 degrees', close + ' (at most 12 allowed). No placement can meet this every time: at most about 53,500 places 0.5 degrees apart fit between 25 and 80 degrees, so 1,000 hashes share a place about 9 times on average at best. See the note below and DEVIATIONS-D.');
@@ -217,6 +229,33 @@ const BUDGET = [{ calls: 16, tris: 12000 }, { calls: 30, tris: 40000 }, { calls:
       await page.close(); }
     console.log('note  12 stills are in ' + OUT + ' : read them');
   }
+  /* ---- Act 2 (addendum 11.3, item 15): stars where the camera looks, the dome, the veil, the opening run again ---- */
+  { /* a star counts only if its own pixel is 40 green levels over the same pixel drawn with no stars (so a piece or a poster in front of it does not count) and over the sky 40 px to its right */
+    const starPix = async (page) => page.evaluate(() => { const s = HARNESS.scene, S = HARNESS.state(), st = S.stars, r = document.getElementById('gl').getBoundingClientRect(), cam = s.dbg().camera.pos, pts = [];
+      for (const x of st) { const d = BBWorld.starDir(x.h), q = s.projectPoint([cam[0] + d[0] * 300, cam[1] + d[1] * 300, cam[2] + d[2] * 300]); if (q.visible && q.x >= 4 && q.y >= 4 && q.x <= r.width - 44 && q.y <= r.height - 4) pts.push([q.x, q.y]); }
+      const read = () => { S.rev++; HARNESS.drawOnce(); const cv = s.snapshot(), c = cv.getContext('2d'), k = cv.width / r.width; return pts.map(p => [c.getImageData(Math.round(p[0] * k), Math.round(p[1] * k), 1, 1).data[1], c.getImageData(Math.round((p[0] + 40) * k), Math.round(p[1] * k), 1, 1).data[1]]); };
+      const withStars = read(); S.stars = []; const without = read(); S.stars = st; S.rev++; HARNESS.drawOnce(); let best = -999, seen = 0, at = null;
+      pts.forEach((p, i) => { const g = Math.min(withStars[i][0] - without[i][0], withStars[i][0] - withStars[i][1]); if (g >= 40) seen++; if (g > best) { best = g; at = [Math.round(p[0]), Math.round(p[1]), withStars[i][0], without[i][0], withStars[i][1]]; } });
+      return { inside: pts.length, best, at, seen }; });
+    for (const shot of ['arch', 'sky']) { const page = await open('still&q=2&state=night&shot=' + shot, 1280, 800); await phase(page, 0.833); await settle(page, 1800); await page.evaluate(() => { HARNESS.state().rev++; HARNESS.drawOnce(); }); const d = await wd(page), sp = await starPix(page);
+      ok(d.starsVisible === true && sp.inside >= 3 && sp.best >= 40, '15 stars at phase 0.833 in shot ' + shot + ': drawn, at least 3 placed in the picture, one at least 40 green levels over the sky 40 px to its right and over the same pixel with no stars', 'visible ' + d.starsVisible + ', placed in picture ' + sp.inside + ', seen that bright ' + sp.seen + ', best ' + sp.best + ' at ' + JSON.stringify(sp.at) + ', starNight ' + d.starNight.toFixed(2) + ', night ' + d.night.toFixed(2));
+      await page.screenshot({ path: path.join(OUT, 'act2-stars-' + shot + '.png') }); await noErr(page, '15 no errors, stars in ' + shot); await page.close(); }
+    const page = await open('still&q=2&state=middle&shot=arch', 640, 480); await page.evaluate(() => HARNESS.setNow(50000));
+    const grab = () => page.evaluate(() => { HARNESS.state().rev++; HARNESS.drawOnce(); const cv = HARNESS.scene.snapshot(); return Array.from(cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data); });
+    const withAct = (a) => page.evaluate(a2 => { if (a2) HARNESS.aux().act = a2; else delete HARNESS.aux().act; HARNESS.state().rev++; HARNESS.drawOnce(); HARNESS.drawOnce(); }, a);
+    const act = (o) => Object.assign({ mode: 'release', t: 0, park: 0, veil: 0, camera: null, birds: null, pieces: null, dome: 0, line: -1, sing: null, duet: null, noShadow: false, moving: false }, o);
+    await withAct(null); await settle(page, 300); await withAct(null); const p0 = await grab(); await withAct(act({ dome: 0 })); const p1 = await grab(); let worst = 0; for (let i = 0; i < p0.length; i++) worst = Math.max(worst, Math.abs(p0[i] - p1[i]));
+    ok(worst <= 2, '15 dome at 0 gives the pixels of no act at all (within 2 levels)', 'worst difference ' + worst);
+    const up = { pos: [40, 30, 0], at: [0, 22, 0], up: [0, 1, 0], fov: 0.6, k: 1 }; await withAct(act({ dome: 0, camera: up, cut: true })); const pa = await grab(); await withAct(act({ dome: 1, camera: up, cut: true })); const p2 = await grab(), d2 = await wd(page); let ch = 0; for (let i = 0; i < pa.length; i += 4) if (Math.abs(pa[i] - p2[i]) + Math.abs(pa[i + 1] - p2[i + 1]) + Math.abs(pa[i + 2] - p2[i + 2]) > 30) ch++;
+    ok(d2.dome === 1 && ch > 300, '15 dome at 1 moves the petals in the picture', ch + ' pixels changed'); await page.screenshot({ path: path.join(OUT, 'act2-dome-open.png') });
+    await withAct(act({ veil: 1, cut: true })); const p3 = await grab(); let lo = 255, spread = 0, base = [p3[0], p3[1], p3[2]]; for (let i = 0; i < p3.length; i += 4) { lo = Math.min(lo, p3[i], p3[i + 1], p3[i + 2]); spread = Math.max(spread, Math.abs(p3[i] - base[0]), Math.abs(p3[i + 1] - base[1]), Math.abs(p3[i + 2] - base[2])); }
+    ok(spread <= 70 && lo > 120 && (await wd(page)).veil === 1, '15 the veil at 1 covers every pixel (no cage, board or bird shows through)', 'darkest channel ' + lo + ', widest spread ' + spread);
+    await withAct(null); const p4 = await grab(); worst = 0; for (let i = 0; i < p0.length; i++) worst = Math.max(worst, Math.abs(p0[i] - p4[i])); ok(worst <= 2, '15 with the act gone the cage is as it was', 'worst difference ' + worst);
+    const it = await page.evaluate(() => { BBWorld.restartIntro(); return BBWorld.part.env(HARNESS.state(), performance.now(), {}).intro.t; }); ok(it < 20, '15 restartIntro sets env.intro.t under 20', it); await page.evaluate(() => BBWorld.skipIntro());
+    /* seen from the park the small things are put away */
+    await withAct(act({ mode: 'park', park: 1, noShadow: true, camera: { pos: [-560, -230, 0], at: [0, 10, 0], up: [0, 1, 0], fov: 0.6, k: 1 }, cut: true })); const far = await wd(page); await withAct(null); const nearD = await wd(page);
+    ok(far.far === true && nearD.far === false, '15 with the eye more than 150 units off the furniture is put away, and comes back', far.far + ' then ' + nearD.far);
+    await noErr(page, '15 no errors with an act'); await page.close(); }
   await browser.close();
   console.log('\n' + pass + ' passed, ' + fail + ' failed' + (fail ? ': ' + fails.join('; ') : ''));
   process.exit(fail ? 1 : 0);

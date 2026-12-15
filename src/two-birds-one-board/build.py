@@ -18,8 +18,9 @@ def stop(msg): sys.exit('build.py: REFUSED. ' + msg)
 if RELEASE and (MOCK or STUB): stop('--release cannot be joined with --mock or --stub.')
 
 PARTS = (('/*CORE*/', 'core.js'), ('/*SHADERS*/', 'shaders.js'), ('/*SCENE*/', 'scene.js'), ('/*BIRDS*/', 'birds.js'),
-         ('/*WORLD*/', 'world.js'), ('/*SPEECH*/', 'speech.js'), ('/*SOUND*/', 'sound.js'), ('/*UI*/', 'ui.js'))
-PICTURE = ('shaders.js', 'scene.js', 'birds.js', 'world.js')
+         ('/*WORLD*/', 'world.js'), ('/*SONG*/', 'song.js'), ('/*PARK*/', 'park.js'), ('/*FLIGHT*/', 'flight.js'),
+         ('/*SPEECH*/', 'speech.js'), ('/*SOUND*/', 'sound.js'), ('/*UI*/', 'ui.js'))
+PICTURE = ('shaders.js', 'scene.js', 'birds.js', 'world.js', 'park.js', 'flight.js')   # --stub leaves these out: no park, no release
 page = rd('page.html'); warnings = []
 for tag, name in PARTS:
     assert page.count(tag) == 1, tag
@@ -111,6 +112,7 @@ os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
 open(OUT, 'w', encoding='utf-8').write(page)
 size = len(page.encode('utf-8'))
 kind = 'RELEASE' if RELEASE else 'DEV (mock model)' if MOCK else 'DEV (no picture parts)' if STUB else 'build'
-print('%s  %s  %d bytes (%.0f KB; the budget is 520 KB)' % (kind, os.path.normpath(OUT), size, size / 1024))
-if size > 520 * 1024: print('WARNING: over the 520 KB budget')
+BUDGET = 950   # KB. Act 2 (park, flight, song) raised this from the first version's 520, which that version already missed
+print('%s  %s  %d bytes (%.0f KB; the warning figure is %d KB)' % (kind, os.path.normpath(OUT), size, size / 1024, BUDGET))
+if size > BUDGET * 1024: print('WARNING: over the %d KB figure' % BUDGET)
 for w in warnings: print('WARNING:', w)

@@ -201,17 +201,22 @@ function env(state, now, aux, mem) {
   var hush = b.name === 'over' && (b.ms || 0) < 2000;
   if (hush) wt = 0;
   var wind = ease(mem, 'w', wt, now, 2000, jumped || hush); if (hush) wind = 0; wind = clamp(wind, 0, 0.6);
-  var S = skyAt(phase), e = {};
+  /* Act 2: out in the open sky the light is set to the late light of the park (phase 0.62), whatever the game's own hour, unless the game is already later.
+     Display only: the phase the game keeps (e.phase, the stars, the night) is not touched. */
+  var skyK = aux && aux.act ? clamp(aux.act.sky || 0, 0, 1) : 0, S = skyAt(skyK > 0 ? mix(phase, Math.max(phase, 0.62), skyK) : phase), e = {};
   e.phase = phase;
   e.sun = { dir: sunDir(S.az, S.el), disc: S.disc, discDir: sunDir(S.az, S.discEl), colour: S.discCol };
   e.key = S.key; e.zenith = S.zenith; e.horizon = S.horizon; e.cloudLit = S.cloudLit; e.cloudShade = S.cloudShade; e.shadowTint = S.shadowTint;
   e.fill = [mix(S.zenith[0], S.horizon[0], 0.35), mix(S.zenith[1], S.horizon[1], 0.35), mix(S.zenith[2], S.horizon[2], 0.35)];
   e.night = clamp((phase - 0.7) / 0.3, 0, 1);
+  e.starNight = clamp((phase - 0.55) / 0.25, 0, 1);   /* the stars' own dusk: they begin before the sky is dark */
   e.wind = wind;
   /* the intro clock counts drawn frames, 250 ms at most each: the first frame blocks on the shaders and must not eat the wash */
   if (mem.introLast === undefined) { mem.introLast = now; mem.introT = 0; }
   mem.introT += Math.min(Math.max(0, now - mem.introLast), 250); mem.introLast = now;
-  var it = mem.introSkip ? 1e9 : mem.introT;
+  var it = mem.introSkip ? 1e9 : mem.introT, act = aux.act;
+  /* Act 2: from the park, and on the way up through the cloud, the cage and its sky are whole; the wash runs again as the birds come in (ascent, from 5,000 ms) */
+  if (act && (act.mode === 'park' || act.mode === 'ascent')) { if (act.mode === 'park' || act.t < 5000) it = 1e9; else if (!mem.introSkip) { it = act.t - 5000; mem.introT = it; } }
   e.intro = { t: it, done: it >= 3000 };
   var brk = aux.brk || NO_BRK, T = table(brk, now), tb = L.table, ty = tb.at[1] + tb.top, st = K.BREAK_STAND;
   var ang = swingAngle(state, now, wind, it, K, !!mem.still), sy = L.swingYaw, rad = [Math.sin(sy), 0, Math.cos(sy)];
@@ -229,18 +234,39 @@ function env(state, now, aux, mem) {
 }
 
 /* ===================================================== BBWorld.starPlace: a fixed place in the upper sky from a star's hash ===================================================== */
-/* A grid of places 0.505 degrees apart, between 25.3 and 79.8 degrees up, so two different places are never nearer than half a degree. */
-var STAR_ROWS = null, STAR_CELLS = 0;
+/* A grid of places half a degree apart, between 32 degrees below the horizon and 80 above, so two different places are never nearer than half a degree.
+   Before Act 2 every place was above 25 degrees, where no ordinary shot looks: the home camera looks down, and the sky it sees is the stretch of cloud
+   floor behind the cage. So the places are now dealt in four lots, by the star's hash: four in ten in the home window (3 to 31 degrees below the horizon, within
+   50 degrees of due behind the cage), a third in the horizon band (-8 to +30), and the rest above and below. A star is still one guess, in one fixed place. */
+var STAR_ROWS = null, STAR_CELLS = 0, STAR_LOTS = null, STAR_SHARE = [0.4, 0.36, 0.14, 0.10], STAR_WIN = { az0: 130, az1: 230, alt0: -31, alt1: -3 };
 function starRows() {
   if (STAR_ROWS) return STAR_ROWS;
-  var d = 0.5008, rows = [], alt, n = 0;
-  for (alt = 25.02; alt <= 79.98; alt += d) { var c = Math.floor(2 * PI / (2 * Math.asin(Math.min(1, Math.sin(d * DEG / 2) / Math.cos(alt * DEG))) * 1.0005)); rows.push({ alt: alt, n: c, first: n }); n += c; }
-  STAR_ROWS = rows; STAR_CELLS = n; return rows;
+  var d = 0.5008, rows = [], alt, n = 0, b, i, lots = [[], [], [], []], tot = [0, 0, 0, 0];
+  for (alt = -31.98; alt <= 79.98; alt += d) { var c = Math.floor(2 * PI / (2 * Math.asin(Math.min(1, Math.sin(d * DEG / 2) / Math.cos(alt * DEG))) * 1.0005)), r = { alt: alt, n: c, first: n, i: rows.length }; rows.push(r); n += c;
+    var inWin = alt >= STAR_WIN.alt0 && alt <= STAR_WIN.alt1, k0 = Math.ceil(STAR_WIN.az0 / 360 * c), k1 = Math.floor(STAR_WIN.az1 / 360 * c), rest = alt > 30 ? 2 : alt >= -8 ? 1 : 3;
+    if (inWin) { lots[0].push({ r: r, k0: k0, n: k1 - k0 + 1, at: tot[0] }); tot[0] += k1 - k0 + 1; lots[rest].push({ r: r, k0: k1 + 1, n: c - (k1 - k0 + 1), at: tot[rest] }); tot[rest] += c - (k1 - k0 + 1); }   /* the rest of the row, wrapping round past 360 */
+    else { lots[rest].push({ r: r, k0: 0, n: c, at: tot[rest] }); tot[rest] += c; } }
+  STAR_ROWS = rows; STAR_CELLS = n; STAR_LOTS = { segs: lots, tot: tot }; return rows;
 }
 function starPlace(h) {
-  var rows = starRows(), k = Math.min(STAR_CELLS - 1, Math.floor((h >>> 0) / 4294967296 * STAR_CELLS)), lo = 0, hi = rows.length - 1;
-  while (lo < hi) { var m = (lo + hi + 1) >> 1; if (rows[m].first <= k) lo = m; else hi = m - 1; }
-  var r = rows[lo]; return { az: ((k - r.first) + 0.37 * (lo % 3)) / r.n * 360 % 360, alt: r.alt };
+  starRows(); var u = (h >>> 0) / 4294967296, b = 0, u0 = 0; while (b < 3 && u >= u0 + STAR_SHARE[b]) { u0 += STAR_SHARE[b]; b++; }
+  var segs = STAR_LOTS.segs[b], cells = STAR_LOTS.tot[b], k = Math.min(cells - 1, Math.floor((u - u0) / STAR_SHARE[b] * cells)), lo = 0, hi = segs.length - 1;
+  while (lo < hi) { var m = (lo + hi + 1) >> 1; if (segs[m].at <= k) lo = m; else hi = m - 1; }
+  var sg = segs[lo], r = sg.r, cell = (sg.k0 + (k - sg.at)) % r.n; return { az: (cell + 0.37 * (r.i % 3)) / r.n * 360 % 360, alt: r.alt };
+}
+/* The floor of cloud as the sky shader draws it, worked again here in single precision, so a star below the horizon is hidden where the cloud is thick.
+   Returns the cloud's cover (0 clear, 1 white) along a downward direction from the eye. Display only. */
+var fr = Math.fround;
+function h21(x, y) { x = fr(x * fr(123.34)); y = fr(y * fr(456.21)); x = fr(x - Math.floor(x)); y = fr(y - Math.floor(y)); var dt = fr(fr(x * fr(x + fr(45.32))) + fr(y * fr(y + fr(45.32)))); x = fr(x + dt); y = fr(y + dt); var v = fr(x * y); return v - Math.floor(v); }
+function vn2(x, y) { var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+  return mix(mix(h21(ix, iy), h21(ix + 1, iy), fx), mix(h21(ix, iy + 1), h21(ix + 1, iy + 1), fx), fy); }
+function cloudFloor(camPos, dir, drift, oct) {
+  if (dir[1] > -0.003) return 0;
+  var t = (camPos[1] + 64) / -dir[1], qx = (camPos[0] + dir[0] * t) * 0.0105 + drift[0] * 0.35, qy = (camPos[2] + dir[2] * t) * 0.0105 + drift[1] * 0.35;
+  var wx = (vn2(qx * 0.6 + 5.3, qy * 0.6 + 5.3) - 0.5) * 0.9, wy = (vn2(qx * 0.6 + 1.7, qy * 0.6 + 1.7) - 0.5) * 0.9; qx += wx; qy += wy;
+  var n = 0, a = 0.5, f = 1, i; for (i = 0; i < oct; i++) { n += a * vn2(qx * f, qy * f); f *= 2.03; a *= 0.5; }
+  n /= oct > 3.5 ? 0.9375 : (oct > 2.5 ? 0.875 : 0.75);
+  return smooth((n - 0.47) / 0.16);
 }
 function starDir(h) { var p = starPlace(h), a = p.az * DEG, e = p.alt * DEG; return [Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)]; }
 
@@ -818,6 +844,10 @@ function init(ctx) {
     col(wq, function (x, y) { var fx = 1 - Math.pow(Math.abs(x) * 2, 2.2), fy = 1 - Math.pow(Math.abs(y) * 2, 2), n = 0.55 + 0.45 * Math.sin(x * 19 + y * 7) * Math.cos(x * 7 - y * 13); return [1, 1, 1, clamp(fx, 0, 1) * clamp(fy, 0, 1) * n]; });
     D('wisps', { mesh: ctx.mesh(wq), material: ctx.material('flat', {}), instances: 3, layer: 'front', xray: 'hide' });
   }
+  /* ---- the veil: one sheet of cloud for the passage from the park to the cage (Act 2) ---- */
+  var vq = ctx.grid(1, 1); col(vq, function () { return [1, 1, 1, 1]; });
+  g.d.veil = ctx.drawable({ mesh: ctx.mesh(vq), material: ctx.material('flat', {}), layer: 'front', xray: 'keep', ord: 900 }); g.d.veil.visible = false;
+  if (!lite) { g.d.vwisps = ctx.drawable({ mesh: ctx.mesh(wq), material: ctx.material('flat', {}), instances: 4, layer: 'front', xray: 'keep', ord: 901 }); g.d.vwisps.visible = false; }   /* the shapes in that cloud, drawn over the sheet so that it is never one flat colour */
   g.tris = Math.round(g.tris);
 }
 
@@ -861,17 +891,22 @@ function update(frame) {
   var sun = e.sun || {}; d.sky.setUniform('uDiscDir', sun.discDir || sun.dir || [0.5, 0.5, 0.5]); d.sky.setUniform('uDiscCol', sun.colour || [1, 0.9, 0.7]);
 
   /* the wires: those between the eye and the board stand back */
-  var cx = cam.pos[0], cz = cam.pos[2], cr = Math.hypot(cx, cz), outside = cr > L.R * 0.9, drop = has(cuts, 5), low = /^(robin|tit)$/.test(cam.shot || 'arch') ? 0.22 : 0.35, high = cam.pos[1] > L.wallTop - 1;
+  var cx = cam.pos[0], cz = cam.pos[2], cr = Math.hypot(cx, cz), outside = cr > L.R * 0.9, drop = has(cuts, 5), low = /^(robin|tit)$/.test(cam.shot || 'arch') ? 0.22 : 0.35, eyeFar = Math.hypot(cx, cam.pos[1], cz), high = cam.pos[1] > L.wallTop - 1 && eyeFar < 34;
+  var act = aux.act || null, domeU = act ? clamp(act.dome || 0, 0, 1) : 0; if (still && domeU > 0) domeU = 1; g.domeU = domeU;
   for (i = 0; i < 8; i++) {
     var a = i * PI / 4, f = (Math.cos(a) * cx + Math.sin(a) * cz) / (cr || 1), front = smooth((f - 0.25) / 0.45) * (outside ? 1 : smooth((cr - L.R * 0.45) / (L.R * 0.3))), al = mix(1, outside ? (drop ? 0 : low) : 0, front);
     if (i === 0) { d.wall0.setTint(0, [1, 1, 1, al]); g.wall0A = al; } else d.wall.setTint(i - 1, [1, 1, 1, al]);
     d.dome.setTint(i, [1, 1, 1, high ? 0.3 : mix(1, drop ? 0.3 : 0.6, front)]);
+    /* Act 2: the dome opens like a flower. Each petal is hinged at its foot on the wall ring and turns outward about the tangent there, one after another. Display only: the cage's shadow does not follow. */
+    if (domeU !== g.domeLast) { var ui = petalOpen(i, domeU);
+      d.dome.setMatrix(i, ui <= 0 ? m4.rotY(-i * PI / 4) : m4.compose(m4.rotY(-i * PI / 4), m4.translation(L.R, L.wallTop, 0), m4.rotZ(-ui * BBWorld.PETAL_DEG * DEG), m4.translation(-L.R, -L.wallTop, 0))); }
   }
+  if (domeU !== g.domeLast) { d.finial.setMatrix(0, m4.translation(0, 6 * domeU, 0)); g.domeLast = domeU; }
   d.wall.fade = d.wall0.fade = d.dome.fade = fWire;
-  d.wall.visible = !(cam.shot === 'sky' || (!outside && cam.pitch > 1.0)); d.wall0.visible = d.wall.visible && g.wall0A > 0.004;   // a ribbon that passes behind the eye is drawn wrongly by the ribbon shader: from inside, looking up, the walls are out of sight anyway /* the arch frames the board. Where the eye is so high that the arch would lie across the board, it stands back. */
+  d.wall.visible = !((cam.shot === 'sky' && eyeFar < 34) || (!outside && cam.pitch > 1.0)); d.wall0.visible = d.wall.visible && g.wall0A > 0.004;   // a ribbon that passes behind the eye is drawn wrongly by the ribbon shader: from inside, looking up, the walls are out of sight anyway /* the arch frames the board. Where the eye is so high that the arch would lie across the board, it stands back. */
   var yc = cx > L.R + 1 ? cam.pos[1] + (2.6 - cam.pos[1]) * (cx - L.R) / (cx + 4) : 99, aTgt = cx > L.R + 1 ? smooth((11.0 - yc) / 1.6) : (outside ? 0 : 1);
   var aNow = ease(MEM.envMem, 'ar', aTgt, now, 500, !!frame.jumped || still || MEM.envMem.arTo === undefined); if (Math.abs(aNow - aTgt) > 1e-3) moving = true;
-  d.arch.fade = fArch * aNow; d.arch.visible = d.arch.fade > 0.004; d.gold.fade = fGold; d.finial.fade = fGold; d.finial.visible = !high; d.dome.visible = !high;   // from above the eye is inside the dome: its ribs would pass behind the eye
+  d.arch.fade = fArch * aNow; d.arch.visible = d.arch.fade > 0.004; d.gold.fade = fGold; d.finial.fade = fGold * (1 - domeU); d.finial.visible = !high && domeU < 0.995; d.dome.visible = !high;   // from above the eye is inside the dome: its ribs would pass behind the eye
   var xr = frame.xray || 0; d.cons.visible = xr > 0.01; d.cons.fade = xr * fWire;
 
   /* swing, gauges */
@@ -921,21 +956,27 @@ function update(frame) {
   /* [integration] when the game is over, and the picture shows its last move, every star comes out whatever the hour: the Stars button is offered then, and the page says so */
   var overNow = !!state.over && state.view === state.head, ok0 = MEM.overK || 0;
   if (!overNow) MEM.overK = 0; else if (ok0 < 1) { MEM.overK = still ? 1 : Math.min(1, ok0 + clamp(now - (MEM.overAt || now), 0, 250) / 1500); moving = true; }
-  MEM.overAt = now; night = Math.max(night, smooth(MEM.overK || 0));
-  var halfDiag = Math.atan(Math.tan((cam.fov || 32 * DEG) / 2) * Math.hypot(1, cam.aspect || 1.6));   // no star stands below 25 degrees: when the eye looks down, none can be in the picture
-  d.stars.visible = night > 0.003 && n > 0 && xr < 0.99 && (cam.pitch === undefined || cam.pitch + halfDiag > 24 * DEG);
+  MEM.overAt = now;
+  /* the stars keep their own dusk (env.starNight), a little ahead of the sky's */
+  var sn = e.starNight === undefined ? night : e.starNight, starA = Math.max(sn > 0 ? 0.25 + 0.75 * sn : 0, smooth(MEM.overK || 0)); night = Math.max(night, smooth(MEM.overK || 0));
+  var halfDiag = Math.atan(Math.tan((cam.fov || 32 * DEG) / 2) * Math.hypot(1, cam.aspect || 1.6)), lowest = 90, oct = has(cuts, 4) || g.tier === 0 ? 2 : 4;   // no star stands below the lowest place in use: when the eye looks further down than that, none can be in the picture
+  for (i = 0; i < n; i++) { var pl0 = starPlace(stars[stars.length - n + i].h); if (pl0.alt < lowest) lowest = pl0.alt; }
+  d.stars.visible = starA > 0.003 && n > 0 && xr < 0.99 && (cam.pitch === undefined || cam.pitch + halfDiag > (lowest - 1) * DEG);
+  if (d.stars.visible && !still && !frame.paused && lowest < 0 && wind > 0.02) moving = true;
   if (d.stars.visible) {
     if (d.stars.count !== undefined) d.stars.count = n;
     for (i = 0; i < STAR_MAX; i++) {
       if (i >= n) { d.stars.setTint(i, [0, 0, 0, 0]); continue; }
-      var st = stars[stars.length - n + i], look = STAR_LOOK[st.kind] || STAR_LOOK['pawn move'], dir = starDir(st.h), c3 = hex3(look[0]), up = 1;
+      var st = stars[stars.length - n + i], look = STAR_LOOK[st.kind] || STAR_LOOK['pawn move'], dir = starDir(st.h), c3 = hex3(look[0]), up = 1, alt = Math.asin(dir[1]) / DEG;
+      if (alt < -5) up *= 0.55 + 0.45 * smooth((alt + 32) / 27);                                         // lower down they are fainter
+      if (dir[1] < 0) up *= 1 - smooth((cloudFloor(cam.pos, dir, MEM.drift, oct) - 0.3) / 0.2);       // and behind the white of the cloud floor they are not seen
       if (st.ply === state.head && sl < 800) { up = smooth(sl / 800); moving = true; }
       var sz = look[1] * (0.85 + 0.3 * hash01(st.h & 0xffff)) * (cam.fov ? Math.tan(cam.fov / 2) / Math.tan(16 * DEG) : 1);   // the same size on the picture through the wide lens of the sky shot
-      d.stars.setMatrix(i, m4.compose(m4.translation(dir[0] * 300, dir[1] * 300, dir[2] * 300), m4.scaling(sz)));
-      d.stars.setTint(i, [c3[0], c3[1], c3[2], night * up * look[2] * (1 - xr)]);
+      d.stars.setMatrix(i, m4.compose(m4.translation(cam.pos[0] + dir[0] * 300, cam.pos[1] + dir[1] * 300, cam.pos[2] + dir[2] * 300), m4.scaling(sz)));   // fixed in the sky, not in the room: the eye may now be far from the cage
+      d.stars.setTint(i, [c3[0], c3[1], c3[2], starA * up * look[2] * (1 - xr)]);
     }
   }
-  g.starsShown = night > 0 ? n : 0;
+  g.starsShown = starA > 0 ? n : 0; g.starA = starA; g.starLowest = lowest;
 
   /* the break table */
   var T = table(aux.brk, now), tb = L.table, ox = tb.at[0], oz = tb.at[2], ty = tb.at[1] + tb.top + 0.014, cut9 = has(cuts, 9), brk = aux.brk || NO_BRK;
@@ -988,9 +1029,27 @@ function update(frame) {
       }
     }
   }
+  /* Act 2: the cloud between the park and the cage. One plain sheet over the whole picture, and on the better tiers the wisps grown to fill it. */
+  var veil = act ? clamp(act.veil || 0, 0, 1) : 0; g.veil = veil;
+  if (d.veil) { d.veil.visible = veil > 0.003 && cam.yaw !== undefined;
+    if (d.veil.visible) { var cpv = Math.cos(cam.pitch), fv = [cpv * Math.sin(cam.yaw), Math.sin(cam.pitch), cpv * Math.cos(cam.yaw)], rlv = Math.hypot(fv[0], fv[2]) || 1, rv = [-fv[2] / rlv, 0, fv[0] / rlv];
+      var uv = [rv[1] * fv[2] - rv[2] * fv[1], rv[2] * fv[0] - rv[0] * fv[2], rv[0] * fv[1] - rv[1] * fv[0]], dv = 6, hv = dv * Math.tan((cam.fov || 32 * DEG) / 2) * 1.3, wv = hv * Math.max(1, cam.aspect || 1.6) * 1.3, Mv = m4.create(), litv = e.cloudLit || [1, 1, 1];
+      for (k = 0; k < 3; k++) { Mv[k] = rv[k] * wv * 2; Mv[4 + k] = uv[k] * hv * 2; Mv[8 + k] = -fv[k]; Mv[12 + k] = cam.pos[k] + fv[k] * dv; } Mv[3] = Mv[7] = Mv[11] = 0; Mv[15] = 1;
+      d.veil.setMatrix(0, Mv); d.veil.setTint(0, [mix(litv[0], 1, 0.25), mix(litv[1], 0.992, 0.25), mix(litv[2], 0.972, 0.25), veil >= 0.995 ? 1 : veil * veil * (3 - 2 * veil)]); moving = moving || (veil < 1 && !!(act && act.moving)); } }
+  if (d.vwisps) { d.vwisps.visible = veil > 0.003 && cam.yaw !== undefined;
+    if (d.vwisps.visible) {   /* four soft banks, falling down the picture one after another, because the eye is climbing through them */
+      var cp3 = Math.cos(cam.pitch), f3 = [cp3 * Math.sin(cam.yaw), Math.sin(cam.pitch), cp3 * Math.cos(cam.yaw)], r3l = Math.hypot(f3[0], f3[2]) || 1, r3 = [-f3[2] / r3l, 0, f3[0] / r3l];
+      var u3 = [r3[1] * f3[2] - r3[2] * f3[1], r3[2] * f3[0] - r3[0] * f3[2], r3[0] * f3[1] - r3[1] * f3[0]], d3 = 5.5, h3 = d3 * Math.tan((cam.fov || 32 * DEG) / 2), w3 = h3 * Math.max(0.8, cam.aspect || 1.6), sh3 = e.cloudShade || [0.8, 0.8, 0.85], tv = (act && act.t || 0) / 1000;
+      for (i = 0; i < 4; i++) { var M3 = m4.create(), cyc = ((i / 4 + tv * (0.62 + 0.07 * i)) % 1 + 1) % 1, oy3 = (0.5 - cyc) * 3.6 * h3, ox3 = ((i * 0.37 + 0.2) % 1 - 0.5) * 1.5 * w3 + Math.sin(tv * 0.9 + i * 2.1) * 0.12 * w3, ed = Math.sin(cyc * PI);
+        for (k = 0; k < 3; k++) { M3[k] = r3[k] * w3 * (2.3 + 0.5 * i); M3[4 + k] = u3[k] * h3 * (1.1 + 0.25 * (i % 2)); M3[8 + k] = -f3[k]; M3[12 + k] = cam.pos[k] + f3[k] * d3 + r3[k] * ox3 + u3[k] * oy3; } M3[3] = M3[7] = M3[11] = 0; M3[15] = 1;
+        d.vwisps.setMatrix(i, M3); d.vwisps.setTint(i, i % 2 ? [sh3[0] * 0.96, sh3[1] * 0.96, sh3[2] * 0.96, 0.72 * Math.min(1, veil * 1.8) * ed] : [1, 0.99, 0.96, 0.6 * Math.min(1, veil * 1.8) * ed]); } } }
+  /* seen from far off (the park, the open sky) the cage keeps its wires and its floor, and the small things inside it are put away */
+  var far = eyeFar > 150;
+  if (far) { d.posters.visible = d.swing.visible = d.needles.visible = d.cloth.visible = d.props.visible = d.crumbs.visible = d.wine.visible = d.screen.visible = d.glasses.visible = false; if (d.label) d.label.visible = false; if (d.ruby) d.ruby.visible = false; if (d.pegs) d.pegs.visible = false; g.farHidden = true; }
+  else if (g.farHidden) { g.farHidden = false; d.posters.visible = d.needles.visible = d.cloth.visible = d.props.visible = true; if (d.label) d.label.visible = true; if (d.ruby) d.ruby.visible = true; }
   var em = MEM.envMem; if (em.pTo !== undefined && now - em.pT0 < 1200 && em.pFrom !== em.pTo) moving = true;
   if (em.wTo !== undefined && now - em.wT0 < 2000 && em.wFrom !== em.wTo) moving = true;
-  g.last = { phase: e.phase || 0, night: night, wind: wind, intro: { t: intro.t, done: !!intro.done } };
+  g.last = { phase: e.phase || 0, night: night, wind: wind, intro: { t: intro.t, done: !!intro.done }, starNight: sn, starA: starA, starsVisible: d.stars.visible, lowest: lowest, dome: domeU, veil: veil, far: far };
   return moving && !still;
 }
 
@@ -1015,7 +1074,7 @@ var FLAT = {};
 function dbg() {
   var g = G, last = (g && g.last) || FLAT.last || { phase: 0, night: 0, wind: 0, intro: { t: 0, done: false } }, state = g && g.feed ? null : FLAT.state;
   var fd = g && g.feed ? g.feed : feed(state, FLAT.aux), T = g && g.table ? g.table : table(FLAT.aux && FLAT.aux.brk, FLAT.now || 0);
-  return { phase: last.phase, night: last.night, wind: last.wind, stars: g ? g.starsShown : (last.night > 0 && state && state.stars ? state.stars.length : 0),
+  return { starNight: last.starNight || 0, starAlpha: last.starA || 0, starsVisible: !!last.starsVisible, starLowest: last.lowest, dome: last.dome || 0, veil: last.veil || 0, far: !!last.far, phase: last.phase, night: last.night, wind: last.wind, stars: g ? g.starsShown : (last.night > 0 && state && state.stars ? state.stars.length : 0),
     posters: { P2: fd.P2.n, P10: fd.P10.tally, P12: fd.P12.lit }, intro: last.intro,
     table: { glass: T.glass, wine: T.wine, cracker: T.cracker, cheese: T.cheese, crumbs: T.crumbs, lid: T.lid, screen: T.screen, cork: T.cork },
     gauge: g ? g.gauge.slice() : [state ? gaugeOf(state, 0) : 0, state ? gaugeOf(state, 1) : 0],
@@ -1025,10 +1084,16 @@ function dbg() {
 var part = {
   name: 'world',
   init: function (ctx) { G = null; init(ctx); G.kind = '3d'; },
-  env: function (state, now, aux) { return env(state, now, aux, MEM.envMem); },
+  env: function (state, now, aux, prev) { var e = env(state, now, aux, MEM.envMem), a = aux && aux.act;
+    /* Act 2: in the park the park's own light stands (the part before this one made it); this part adds only what the birds and the scene still ask of it */
+    if (prev && a && a.park >= 1) { for (var k in e) if (prev[k] === undefined) prev[k] = e[k]; return prev; }
+    return e; },
   update: update, flat: flat, box: boxOf, dbg: dbg
 };
 function skipIntro() { MEM.envMem.introSkip = true; }
+/* how far petal i of the dome has opened (0 shut, 1 turned out by 62 degrees) when the dome as a whole is at u: one after another, 0.04 apart */
+function petalOpen(i, u) { return u >= 1 ? 1 : u <= 0 ? 0 : smooth(clamp((u - 0.04 * i) / 0.72, 0, 1)); }
+function restartIntro() { var m = MEM.envMem; m.introSkip = false; m.introT = 0; m.introLast = undefined; }
 function cellHash(id) {   // for the tests: a hash of the pixels of one poster's cell in the atlas
   var g = G; if (!g || !g.atlas) return null;
   var c = cellOf(id, g.size), d = g.atlas.c2d.getImageData(c.x, c.y, c.w, c.h).data, h = 2166136261, i;
@@ -1037,7 +1102,7 @@ function cellHash(id) {   // for the tests: a hash of the pixels of one poster's
 }
 
 var BBWorld = { part: part, env: env, starPlace: starPlace, POSTERS: POSTERS, feed: feed, table: table,
-  LABEL: LABEL, layout: layout, skipIntro: skipIntro, cellHash: cellHash, skyAt: skyAt, starDir: starDir, box: boxOf, paintPoster: paintPoster, cellOf: cellOf };
+  LABEL: LABEL, layout: layout, skipIntro: skipIntro, restartIntro: restartIntro, cloudFloor: cloudFloor, petalOpen: petalOpen, domeRho: domeRho, PETAL_DEG: 62, cellHash: cellHash, skyAt: skyAt, starDir: starDir, box: boxOf, paintPoster: paintPoster, cellOf: cellOf };
 root.BBWorld = BBWorld;
 if (typeof module !== 'undefined' && module.exports) module.exports = BBWorld;
 if (root.BBScene && typeof root.BBScene.register === 'function') root.BBScene.register(part);

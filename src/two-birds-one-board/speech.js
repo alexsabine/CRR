@@ -862,7 +862,26 @@ function create(opts) {
   return S;
 }
 
-var api = { SITUATIONS: SITUATIONS, BREAK: BREAK, AFTER: AFTER, create: create,
+/* The park, before the game (Act 2, section 4.1). The order and the birds match BBFlight.TIMELINE.lines. `say` is the song in letters, as
+   BBSong.say(id) gives it; `text` is the translation, which is ours. The Blue Tit's contact chatter (B9) sounds the same six notes each time. */
+var PARK = [
+  { who: 1, id: 'B9', say: 'tsi-tsi-tsit, tee-tee-tee', text: 'Is he going to move?' },
+  { who: 0, id: 'R9a', say: 'tswee-wirrl, tirrr-loo', text: 'He has been going to move since Tuesday.' },
+  { who: 1, id: 'B9', say: 'tsi-tsi-tsit, tee-tee-tee', text: 'What is she thinking?' },
+  { who: 0, id: 'R1', say: 'tseee, tsee, tloo-tloo, tirrrrl, loo', text: 'He cannot see inside her. She cannot see inside him.' },
+  { who: 1, id: 'B1', say: 'tsee-tsee-tsu-hu-hu-hu-hu', text: 'So all they share is the board.' },
+  { who: 1, id: 'B7', say: 'tsee-tsee-tserrrrr', text: 'Oh, come on.' },
+  { who: 0, id: 'R8', say: 'tsee, loo, tsee, tloo, tsip, tirrl, tsee, looo', text: 'There. A pawn, one step.' },
+  { who: 1, id: 'B9', say: 'tsi-tsi-tsit, tee-tee-tee', text: 'Can it go back?' },
+  { who: 0, id: 'R6', say: 'tseee, tseee, tyoo, loo', text: 'Never. He has just remembered that.' },
+  { who: 1, id: 'B3', say: 'tsee-tsee-tsee-sirrrrr', text: 'We could do this better.' },
+  { who: 0, id: 'R7', say: 'tsee-tloo-tsiu, tirrrrrl, loo-loo', text: 'We could do it sooner.' },
+  { who: 1, id: 'B1', say: 'tsee-tsee-tsu-hu-hu-hu-hu', text: 'Is there cheese?' },
+  { who: 0, id: 'R9b', say: 'wirrl-tsee, tirr-tirr, loo', text: 'Up there. A little cheese. And wine.' },
+  { who: 1, id: 'B10', say: 'tsit-sirrrr, tsi-tsi', text: 'Then why are we still here?' }
+];
+
+var api = { SITUATIONS: SITUATIONS, BREAK: BREAK, AFTER: AFTER, PARK: PARK, create: create,
   fmt: { moveWords: moveWords, pct: pct, pawns: pawns, halves: halves, fix: fix, comma: comma, sqName: sqName, howSurprised: howSurprised, sureWord: sureWord, matWord: matWord } };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.BBSpeech = api;

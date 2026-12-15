@@ -125,6 +125,33 @@ M.names.forEach(function (n) { var g = get(n), d = '';
   ok('   birds.js draws no words and adds one global', src.indexOf('fillText') < 0 && (src.match(/window\.BB[A-Za-z]+ =/g) || []).join() === 'window.BBBirds =');
 })();
 
+/* ---- Act 2 (addendum 11.3, item 13): the flight wings, the bird in the director's hands, the Blue Tit's face ---- */
+(function () {
+  var WB = [200, 500, 800], s2, t2;
+  for (s2 = 0; s2 < 2; s2++) for (t2 = 0; t2 < 3; t2++) { var w = B.buildWings(s2, t2), mj = 0, bad = 0, i; for (i = 0; i < w.joints.length; i++) mj = Math.max(mj, w.joints[i]); for (i = 0; i < w.pos.length; i++) if (!isFinite(w.pos[i])) bad++; for (i = 0; i < w.idx.length; i++) if (w.idx[i] >= w.pos.length / 3) bad++;
+    ok('13. flight wings ' + (s2 ? 'tit' : 'robin') + ' tier ' + t2 + ': four joints, triangles within budget, sound mesh', mj === 3 && w.triangles <= WB[t2] && w.triangles > 0 && bad === 0, w.triangles + ' of ' + WB[t2] + ', highest joint ' + mj); }
+  var st = get('middle');
+  function bird(fly, extra) { var o = { name: fly ? 'fly' : 'perch', root: [0, 40, 0], yaw: 0, pitch: 0, roll: 0, fly: fly, flap: 0.3, fold: fly ? 0 : 1, arm: 0.3, hand: 0.2, sweep: 0, tailFan: 0.3, gaze: [0, 40, 50], bill: 0, crest: 0, ruffle: 0, crouch: 0, tuck: fly }; for (var k in (extra || {})) o[k] = extra[k]; return o; }
+  for (s2 = 0; s2 < 2; s2++) { var P0 = B.actPose(s2, bird(0), st.state, {}, 1000, {}), k0 = B.skin(s2, P0), P1 = B.actPose(s2, bird(1), st.state, {}, 1000, {}), k1 = B.skin(s2, P1), nan = 0, j;
+    for (j = 0; j < 144; j++) { if (!isFinite(k1.joints[j])) nan++; if (j < 48 && !isFinite(k1.wingJoints[j])) nan++; }
+    ok('13. ' + (s2 ? 'tit' : 'robin') + ': at fly 0 no flight wing is drawn, at 1 no folded quill; the body rig still has 12 joints', !(k0.open > 0.02) && k0.quillScale === 1 && k1.open === 1 && k1.quillScale < 0.01 && k1.joints.length === 144 && nan === 0, 'open ' + (k0.open || 0) + ' and ' + k1.open + ', folded quills at ' + k0.quillScale + ' and ' + k1.quillScale);
+    /* the wings ride the body: the wing root joint moves with the bird */
+    var P2 = B.actPose(s2, bird(1, { root: [3, 41, -2] }), st.state, {}, 1000, {}), k2 = B.skin(s2, P2), dM = [k2.M[12] - k1.M[12], k2.M[13] - k1.M[13], k2.M[14] - k1.M[14]];
+    ok('13. ' + (s2 ? 'tit' : 'robin') + ': the director places the bird (root moves the whole instance)', Math.abs(dM[0] - 3) < 1e-6 && Math.abs(dM[1] - 1) < 1e-6 && Math.abs(dM[2] + 2) < 1e-6 && P2.act === true);
+    var up = B.skin(s2, B.actPose(s2, bird(1, { arm: 0.9, hand: 0.9 }), st.state, {}, 1000, {})).wingJoints, dn = B.skin(s2, B.actPose(s2, bird(1, { arm: -0.7, hand: -0.7 }), st.state, {}, 1000, {})).wingJoints, diff = 0; for (j = 0; j < 48; j++) diff = Math.max(diff, Math.abs(up[j] - dn[j]));
+    ok('13. ' + (s2 ? 'tit' : 'robin') + ': the stroke moves the wing joints', diff > 0.3, diff.toFixed(2)); }
+  /* with no act, poseNow is pose */
+  var mA = {}, mB = {}, g2 = get('middle'), a1 = B.pose(0, g2.state, g2.aux, 5000, mA), b1 = B.poseNow(0, g2.state, g2.aux, 5000, mB);
+  ok('13. with no act the part draws the bird\'s own pose', same(a1, b1) === '', same(a1, b1));
+  /* the hand-over back: 200 ms after the director lets go, nothing of the flight is left */
+  var mC = {}, aa = { act: { birds: [bird(1), bird(1)] } }; B.poseNow(0, g2.state, aa, 5000, mC); B.poseNow(0, g2.state, g2.aux, 5016, mC); var mid = B.poseNow(0, g2.state, g2.aux, 5116, mC), end = B.poseNow(0, g2.state, g2.aux, 5300, mC);
+  ok('13. let go, the wings die away within 200 ms', mid.fly > 0.2 && mid.fly < 0.8 && !(end.fly > 0), mid.fly.toFixed(2) + ' then ' + (end.fly || 0));
+  /* the Blue Tit's face */
+  var tit = B.SPECIES[1], azd = tit.eye.az * 180 / Math.PI, eld = tit.eye.el * 180 / Math.PI, e0 = B.TIT_LINE.e0(azd), hw = B.TIT_LINE.half(azd), eyeHalf = Math.atan(tit.eye.r / 1) * 0 + tit.eye.r / (tit.headR || 0.5) * 180 / Math.PI;
+  ok('13. the Blue Tit\'s eye centre is inside its eye line', Math.abs(eld - e0) < hw, 'eye at ' + azd.toFixed(0) + ', ' + eld.toFixed(1) + ' degrees; line middle ' + e0.toFixed(1) + ', half width ' + hw.toFixed(1));
+  ok('13. the Blue Tit\'s eyes are on the sides of its head and its bill is a blade', azd >= 78 && tit.eye.r <= 0.06 && tit.bill.w <= 0.05 && tit.bill.len >= 0.24 && tit.bill.w < tit.bill.hu + tit.bill.hl, JSON.stringify(tit.bill));
+  ok('13. homeX is the perch place the bird owns', isFinite(B.homeX(0, st.state)) && isFinite(B.homeX(1, st.state)));
+})();
 function done() { console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0); }
 if (process.argv.indexOf('--browser') < 0) done();
 else (async function () {

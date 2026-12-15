@@ -64,7 +64,7 @@ function stubScene(cv) {
 (function makeScene() {
   var want = window.BBScene && typeof window.BBScene.create === 'function';
   if (want) {
-    try { scene = window.BBScene.create(glC, ovC, { tier: qTier === null ? -1 : qTier, keep: 'keep' in Q, noGL: 'nogl' in Q, reduce: reduce, intro: !still && !('ply' in Q), colours: K.COL }); }
+    try { scene = window.BBScene.create(glC, ovC, { tier: qTier === null ? -1 : qTier, keep: 'keep' in Q, noGL: 'nogl' in Q, gl1: 'gl1' in Q, reduce: reduce, intro: !still && !('ply' in Q), colours: K.COL }); }
     catch (e) { scene = null; devNotes.push('the picture could not start (' + e.message + ')'); }
   } else devNotes.push('there is no picture module, so a plain board is drawn');
   if (!scene) scene = stubScene(glC);
@@ -111,6 +111,7 @@ function moveWords(r) {
 
 /* ------------------------------------------------------------ caption, clocks, turn tag ------------------------------------------------------------ */
 function caption() {
+  if (actMode && actMode !== 'cage') return ACT_CAP[actMode] || '';
   var b = st.beat, m = mover(), w = 1 - m, th = st.think;
   switch (b.name) {
     case 'think':
@@ -152,6 +153,9 @@ function chrome() {
   var bb = $('bBreak'), stg = aux.brk.stage;
   bb.textContent = brkWant && st.beat.name !== 'break' ? 'After this move' : (stg !== 'off' && stg !== 'offer') ? 'Back to the game' : 'Break';
   $('bStars').hidden = !(night > 0.3 || st.over) || scene.kind === '2d' || scene.kind === 'stub';
+  var inA = actMode && actMode !== 'cage', brkOn = stg !== 'off' && stg !== 'offer';
+  $('bRelease').hidden = !canAct || brkOn; $('bRelease').textContent = releaseWant ? 'After this move' : 'Release the birds'; $('bPark').hidden = !canPark || brkOn; $('parkAgain').disabled = brkOn || inA;
+  if (inA) { glC.setAttribute('aria-label', ACT_PIC[actMode] || PIC_LABEL); return; }
   glC.setAttribute('aria-label', PIC_LABEL + ' Move ' + st.view + '. ' + (st.over ? 'The game is over.' : nm(t, true) + ' to move.') + ' It is ' + skyWord() + ' in the picture, and ' + (night > 0 ? st.stars.length : 0) + ' stars are out.');
 }
 var PIC_LABEL = glC.getAttribute('aria-label');
@@ -216,6 +220,10 @@ function place() {
   if (!wide && inv.previousElementSibling !== sp) sp.parentNode.insertBefore(inv, sp.nextSibling);
   if (wide && inv.parentNode !== intro) intro.insertBefore(inv, intro.firstChild);
   if (wide && epi.parentNode === $('left')) { var h = document.querySelector('header'); h.appendChild(epi); h.appendChild($('sub')); }
+  /* in the sky, on a wide screen, the duet panel stands beside the picture so that both are seen at once */
+  var du = $('duet'), duR = wide && !full && !du.hidden;
+  if (duR && du.parentNode !== $('right')) $('right').insertBefore(du, $('right').firstChild);
+  if (!duR && du.parentNode !== $('under')) $('under').insertBefore(du, $('clocks3'));
 }
 function tab(name) {
   if (['layers', 'minds', 'clocks', 'dials'].indexOf(name) < 0) return false;
@@ -304,9 +312,10 @@ all('[data-promo]').forEach(function (b) { b.addEventListener('click', function 
 (function () {
   var down = null, posterBack = null;
   pic.addEventListener('pointerdown', function (e) { if (e.target !== glC && e.target !== ovC) return; down = { x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, moved: false }; if (full) { try { glC.setPointerCapture(e.pointerId); } catch (er) { } } });
-  pic.addEventListener('pointermove', function (e) { if (!down) return; if (Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 8) down.moved = true; if (full && down.moved) { scene.orbit(e.clientX - down.px, e.clientY - down.py); down.px = e.clientX; down.py = e.clientY; } });
+  pic.addEventListener('pointermove', function (e) { if (!down) return; if (Math.abs(e.clientX - down.x) + Math.abs(e.clientY - down.y) > 8) down.moved = true; if (full && down.moved && actMode === 'cage') { scene.orbit(e.clientX - down.px, e.clientY - down.py); down.px = e.clientX; down.py = e.clientY; } });
   pic.addEventListener('pointerup', function (e) {
     var d = down; down = null; if (!d || d.moved) return;
+    if (actMode !== 'cage') { io.step = 1; return; }   /* in the park a tap is "next line" when reading slowly; nothing on the board can be picked */
     if (introSkip()) return;
     var q = scene.pick(e.clientX, e.clientY);
     if (q >= 0) { cursor = q; scene.setCursor(-1); onSquare(q); return; }
@@ -319,7 +328,7 @@ all('[data-promo]').forEach(function (b) { b.addEventListener('click', function 
   pic.addEventListener('pointercancel', function () { down = null; });
   pic.addEventListener('wheel', function (e) { if (!full) return; e.preventDefault(); scene.zoom(e.deltaY > 0 ? 0.92 : 1.08); }, { passive: false });
 })();
-function introSkip() { if (introDone) return false; if (window.BBWorld && window.BBWorld.skipIntro) { try { window.BBWorld.skipIntro(); } catch (e) { } } introDone = true; return false; }
+function introSkip() { if (introDone || (actMode && actMode !== 'cage')) return false; if (window.BBWorld && window.BBWorld.skipIntro) { try { window.BBWorld.skipIntro(); } catch (e) { } } introDone = true; return false; }
 
 /* the keyboard's board: a hidden 8 by 8 grid with a roving tab stop */
 var cells = [];
@@ -356,13 +365,14 @@ function gridNames() {
 /* ------------------------------------------------------------ the speech card ------------------------------------------------------------ */
 var saidList = [];
 function showLine(u, now) {
-  var el = $('line'); el.className = 's' + u.who; setH(el, mk(u.who) + esc(u.text));
+  var sg = u.song ? '<i class="song">' + esc(u.song) + '</i>' : '';
+  var el = $('line'); el.className = 's' + u.who; setH(el, sg + mk(u.who) + esc(u.text));
   var br = $('bracket'), set = speech.settings();
   br.hidden = !(set.theory && u.theory); br.textContent = u.theory ? u.theory : '';
   aux.say = { who: u.who, t0: now };
   saidList.push(u); if (saidList.length > 3) saidList.shift();
   setH('said', saidList.map(function (x) { return '<li class="who' + x.who + '">' + mk(x.who) + esc(SIDE[x.who] + ': ' + x.text) + '</li>'; }).join(''));
-  var fs = $('fullSay'); fs.className = 'who' + u.who; fs.innerHTML = mk(u.who) + esc(u.text); fs.hidden = !full;
+  var fs = $('fullSay'); fs.className = 'who' + u.who; fs.innerHTML = sg + mk(u.who) + esc(u.text); fs.hidden = !full;
 }
 function emptyLine() {
   var el = $('line'); el.className = 'none'; $('bracket').hidden = true;
@@ -855,7 +865,7 @@ var AG = { epi: 'Curiosity', habit: 'Habit', act: 'The dice', stakes: 'Thinking 
 all('[data-agent]').forEach(function (b) { b.addEventListener('change', function () { var k = b.dataset.agent, o = {}; o[k] = k === 'act' ? (b.checked ? 'sample' : 'top') : b.checked; match.setAgent(o); toast(AG[k] + ' is now ' + (b.checked ? 'on' : 'off') + '. It takes effect at the next move.'); }); });
 $('dNew').addEventListener('click', function () { newGame(false); });
 $('dSame').addEventListener('click', function () { newGame(true); });
-$('dSound').addEventListener('change', function () { var ok = sound.enable(this.checked); if (this.checked && !ok) { this.checked = false; toast('This browser would not start the sound.'); } });
+$('dSound').addEventListener('change', function () { setSound(this.checked); });
 $('dSlowRead').checked = reduce; $('dSlowRead').disabled = reduce;
 $('dSlowRead').addEventListener('change', function () { speech.set({ slow: this.checked }); });
 $('dFewer').addEventListener('change', function () { fewer = this.checked; $('line').setAttribute('aria-live', fewer ? 'off' : 'polite'); });
@@ -869,6 +879,7 @@ $('goIdeas').addEventListener('click', function () { lesson(lessonN || 1); $('le
 document.addEventListener('keydown', function (e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   var t = e.target, tag = t && t.tagName, typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (e.key === 'Escape' && actMode !== 'cage') { e.preventDefault(); actSkip(performance.now()); return; }   /* Escape is Skip, and in the sky it is Back to the cage */
   if (e.key === 'Escape') {
     if (!$('promo').hidden) { $('promo').hidden = true; promoWait = null; return; }
     if (!$('confirm').hidden) { $('confirm').hidden = true; return; }
@@ -879,6 +890,7 @@ document.addEventListener('keydown', function (e) {
     return;
   }
   if (typing || aux.brk.stage === 'play' || aux.brk.stage === 'menu') return;
+  if (actMode !== 'cage') { if (e.key === 'Enter' && actMode === 'park' && !(t && /^(BUTTON|A|SUMMARY)$/.test(tag))) io.step = 1; return; }   /* the keys that drive the game rest */
   var onPic = t === document.body || stage.contains(t);
   if (!onPic) return;
   var k = e.key.toLowerCase();
@@ -927,6 +939,210 @@ function onEvents(events, lines, now, quiet) {
   if (!quiet) for (var j = 0; j < lines.length; j++) showLine(lines[j], now);
 }
 
+/* ------------------------------------------------------------ Act 2: the park, the release, the sky ------------------------------------------------------------ */
+/* One director (flight.js) owns the mode and the clock. This section gives it the page: chrome by mode, the speech card for the park lines, sound, the
+   painted plates where the 3D park is not built, and the duet panel, whose every number is read from the director's snapshot in the frame it is shown.
+   The chess model is never ticked outside mode cage, so the game is where it was left. */
+var FL = window.BBFlight, PK = window.BBPark, SG = window.BBSong;
+var canAct = !!(FL && FL.create) && scene.kind !== 'stub' && scene.kind !== 'none', canPark = canAct && !!(PK && PK.plate) && !!SP.PARK;
+var director = canAct ? FL.create({ seed: opts.seed, reduce: reduce, K: K }) : null;
+var io = { state: st, hold: Q.hold === '1', earshot: Q.earshot !== '0', attenuate: Q.att !== '0', step: 0, slow: false, aspect: 820 / 465 };
+var beginWait = false, actMode = 'cage', actNow = null, actKeep = null, plates = false, plateSig = '', plateT0 = 0, releaseWant = false, tapGone = false, parkLine = null, soundWant = Q.sound === '1', duetSig = '', duCapOnce = false, duCapUntil = -1;
+var ACT_CAP = { park: 'The park, before the game. Two people at a board, and two birds on a twig above them.', ascent: 'Up, then. The cage is where they left it.',
+  release: 'The pieces fall by a simple rule: each tips about its base and may knock its neighbour. Gravity is at half strength so you can follow it.',
+  sky: 'The two birds are out above the open cage, singing in turn. Every number in the panel is worked out as they sing.', 'return': 'Every piece goes back to its square. The game was never touched.' };
+var ACT_PIC = { park: 'The park, before the game.', ascent: 'The two birds flying up to their cage.', release: 'The birds knocking the pieces over.', sky: 'The two birds flying above the open cage, singing in turn.', 'return': 'The two birds flying back down to their perches.' };
+var SONG_GAIN = 1.7;   /* the song is played about 4.6 dB over its buffer: it peaks near -10 dBFS, under the limiter's -6 */
+var DU = FL && FL.duet, MOTIF = DU ? DU.MOTIF_NAMES : ['A', 'B', 'C', 'D'], CLS = DU ? DU.NAMES : [], LET = DU ? DU.CLASSES : [];
+function parkSeen() { try { return window.sessionStorage.getItem('tbob.park') === '1'; } catch (e) { return false; } }
+function parkMark() { try { window.sessionStorage.setItem('tbob.park', '1'); } catch (e) { } }
+function parkHtml(u) { return '<i class="song">' + esc(u.say) + '</i>' + mk(u.who) + esc(SIDE[u.who] + ': ' + u.text); }
+function parkLists() {
+  if (!canPark) return; var h = SP.PARK.map(function (u) { return '<li class="who' + u.who + '">' + parkHtml(u) + '</li>'; }).join('');
+  setH('parkList', h); setH('psList', h); $('parkBox').hidden = false;
+}
+/* ---- sound ---- */
+function bedFor(m) { return m === 'park' ? 'park' : m === 'cage' ? null : 'sky'; }
+function setSound(on) {
+  var ok = on ? !!sound.enable(true) : (sound.enable(false), false);
+  if (on && !ok) toast('This browser would not start the sound.');
+  var b = $('bSound'); b.textContent = ok ? 'Sound: on' : 'Sound: off'; b.setAttribute('aria-pressed', ok ? 'true' : 'false'); $('dSound').checked = ok; soundWant = false;
+  if (ok) { sound.ambience(bedFor(actMode), { ms: 600, wings: actMode === 'sky' ? [11, 13] : null });
+    if (actMode === 'park' && parkLine && director && actNow && actNow.line === parkLine.i) { director.seek(FL.TIMELINE.lines[parkLine.i].t); sound.song(parkLine.who, parkLine.plan, { pan: parkLine.who ? -0.25 : 0.25, gain: SONG_GAIN }); } }   /* the line on the card starts again, bill and all */
+  tapShow(); return ok;
+}
+function tapShow() { var t = $('tapSound'), on = (actMode === 'park' || actMode === 'ascent') && !sound.enabled && !beginWait; if (t.hidden === on) t.hidden = !on; }   /* the invitation stays for the whole of the park and the flight up */
+/* The first visit opens on a still: the park's clock waits for one tap, and that tap is also the gesture a browser needs before it will make a sound. */
+function beginShow(on) { beginWait = !!on; $('begin').hidden = !on; io.hold = Q.hold === '1' || beginWait; tapShow(); if (on) { try { $('bBegin').focus({ preventScroll: true }); } catch (e) { } } }
+function beginGo(withSound) { if (!beginWait) return false; beginShow(false); if (withSound) setSound(true); try { stage.focus({ preventScroll: true }); } catch (e) { } kick(); return true; }
+function shortLand() { try { return window.matchMedia('(orientation: landscape) and (max-height: 520px)').matches; } catch (e) { return false; } }
+/* ---- the painted plates: Lite, WebGL1, the flat board ---- */
+function wantPlates() { if (!PK || !PK.plate) return false; if (scene.kind !== 'webgl2' || scene.tier === 0) return true; try { return !PK.part.dbg().built; } catch (e) { return true; } }
+function plateDraw(c, i, o) {
+  var w = c.clientWidth, h = c.clientHeight; if (!w || !h) return false;
+  var d = Math.min(2, window.devicePixelRatio || 1); if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+  var x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0);
+  try { PK.plate(x, w, h, i, o || {}); } catch (e) { return false; }
+  c.setAttribute('aria-label', PK.PLATE_ALT ? PK.PLATE_ALT[i] : ''); return true;
+}
+function plateFrame(a, now) {
+  var c = $('plate'), on = plates && (a.mode === 'park' || a.mode === 'ascent');
+  if (c.hidden === on) { c.hidden = !on; plateSig = ''; }
+  if (!on) return;
+  var i = a.mode === 'ascent' ? 3 : a.t < 3400 ? 0 : a.t < 15300 ? 1 : 2, who = a.sing ? a.sing.side : -1, pawn = a.t >= 17500 ? 1 : a.t <= 17000 ? 0 : (a.t - 17000) / 500;
+  var sig = i + '|' + who + '|' + Math.round(pawn * 8) + '|' + (i === 1 ? Math.round(a.t / 120) : 0) + '|' + c.clientWidth + 'x' + c.clientHeight;
+  if (sig !== plateSig && plateDraw(c, i, { pawn: pawn, who: who, t: a.t })) plateSig = sig;
+  if (a.mode === 'ascent' && a.t >= 2500) { director.skip(now); if (scene.kind !== '2d' && window.BBWorld && window.BBWorld.restartIntro) { try { window.BBWorld.restartIntro(); introDone = false; introT0 = 0; } catch (e) { } } }   /* then the cage's own opening */
+}
+/* ---- entering and leaving ---- */
+function actChrome() {
+  var m = actMode, inA = m !== 'cage';
+  ['park', 'ascent', 'release', 'sky', 'return'].forEach(function (k) { stage.classList.toggle('act-' + k, m === k); }); stage.classList.toggle('inact', inA); document.body.classList.toggle('insky', m === 'sky');
+  var skip = $('bSkip'), cage = $('bCage'), had = document.activeElement === skip || document.activeElement === cage;
+  skip.hidden = !(m === 'park' || m === 'ascent' || m === 'release' || m === 'return'); cage.hidden = m !== 'sky';
+  $('parkNote').hidden = m !== 'park'; if (m !== 'park') $('parkWait').hidden = true; $('duet').hidden = !(m === 'sky' || m === 'return' && !$('duet').hidden);
+  if (m === 'cage') $('duet').hidden = true;
+  $('duStepRow').hidden = !reduce;
+  if (had) { var f = !skip.hidden ? skip : !cage.hidden ? cage : !$('bRelease').hidden && m === 'cage' ? $('bRelease') : stage; try { f.focus({ preventScroll: true }); } catch (e) { } }
+  if (m !== 'park' && beginWait) beginShow(false);
+  if (m !== 'park' && !full) $('fullSay').hidden = true;
+  tapShow(); place(); scene.resize(); chrome(); lastNumT = 0;
+}
+function actEnter(mode) {   /* what both roads out of the cage share */
+  if (actKeep) return;
+  clearSel(); if (lessonN) lesson(0); $('offer').hidden = true; $('guessBox').hidden = true; if (!deck.hidden && !full) openDeck(false);
+  actKeep = { layers: Object.assign({}, layers), shot: shot === 'posters' || shot === 'break' ? 'arch' : shot, mode: mode };
+  var off = {}; for (var k in layers) off[k] = false; setLayers(off); focus(-1);
+}
+function startPark(now) {
+  if (!canPark || actMode !== 'cage') return false;
+  if (reduce) { stillShow(); return true; }
+  if (aux.brk.stage !== 'off' && aux.brk.stage !== 'offer') { toast('Finish the break first.'); return false; }
+  actEnter('park'); setShot('arch', { instant: true }); plates = drawn ? wantPlates() : null;   /* the park part is built at the first drawing, so before that it is not yet known */ tapGone = false; parkLine = null; saidList = []; setH('said', '');
+  var el = $('line'); el.className = 'none'; el.textContent = 'Two birds on a twig. Listen.'; $('bracket').hidden = true; $('fullSay').hidden = true;
+  director.start('park', now, { state: st, wasShot: actKeep.shot }); actEvents(director.events(), now); kick(); return true;
+}
+function startRelease(now, force) {
+  if (!canAct || actMode !== 'cage') return false;
+  var stg = aux.brk.stage;
+  if (stg !== 'off' && stg !== 'offer' || brkWant) { toast('Finish the break first.'); return false; }
+  if (st.view !== st.head) { toast('Go back to now first.'); return false; }
+  if (!force && (st.beat.name === 'commit' || st.beat.name === 'move')) { releaseWant = true; chrome(); return true; }
+  releaseWant = false; actEnter('release'); setShot('arch');
+  $('verse').hidden = true; $('verse').classList.remove('on'); duCapOnce = false; duCapUntil = -1; duetSig = ''; setH('duLive', '');
+  director.start('release', now, { state: st, wasShot: actKeep.shot }); actEvents(director.events(), now); kick(); return true;
+}
+function startSky(now) {
+  if (!canAct || actMode !== 'cage') return false;
+  actEnter('release'); setShot('arch', { instant: true }); $('verse').hidden = true; $('verse').classList.remove('on');
+  director.start('sky', now, { state: st, instant: true, wasShot: actKeep.shot }); actEvents(director.events(), now); kick(); return true;
+}
+function backToCage(now) { if (!director || actMode !== 'sky') return false; sound.stopAll(60); director.start('return', now); actEvents(director.events(), now); return true; }
+function actSkip(now) {
+  if (!director || actMode === 'cage') return false;
+  if (actMode === 'sky') return backToCage(now);
+  sound.stopAll(30); director.skip(now); actEvents(director.events(), now); return true;
+}
+function actLeft() {   /* back in the cage: everything the visitor had is put back */
+  var k = actKeep; actKeep = null; $('plate').hidden = true; plateSig = '';
+  if (k) { setLayers(k.layers); if (shot !== k.shot) setShot(k.shot); }
+  if (k && k.mode === 'park') { emptyLine(); saidList = []; setH('said', ''); }
+  introDone = true;
+}
+function actEvents(E, now) {
+  for (var i = 0; i < E.length; i++) {
+    var e = E[i];
+    if (e.type === 'mode') {
+      actMode = e.to;
+      if (e.from === 'park') parkMark();
+      sound.ambience(bedFor(e.to), { ms: e.to === 'cage' ? 900 : 600, wings: e.to === 'sky' ? [11, 13] : null });
+      if (e.to === 'cage') { actLeft(); if (e.from === 'ascent') sound.play('wing'); announce(e.from === 'return' ? 'Back in the cage. The game is where it was left.' : 'In the cage. The game begins.'); }
+      else announce(ACT_PIC[e.to] + (e.to === 'sky' ? ' The panel under the picture shows what each bird believes.' : ''));
+      actChrome();
+      if (e.to === 'sky') { duetSig = ''; duetDraw(director.duet()); }
+    } else if (e.type === 'line') {
+      var u = SP.PARK[e.i]; parkLine = { i: e.i, who: e.who, plan: e.plan };
+      if (u) showLine({ who: u.who, text: u.text, song: u.say }, now);
+      sound.song(e.who, e.plan, { pan: e.who ? -0.25 : 0.25, gain: SONG_GAIN });
+      if (!full && shortLand()) $('fullSay').hidden = false;   /* a phone on its side: the card is under the fold, so the line is also laid in the picture */
+    } else if (e.type === 'call') sound.song(e.who, e.plan, { pan: e.who ? -0.25 : 0.25, gain: 0.8 * SONG_GAIN });
+    else if (e.type === 'sing') { if (!reduce) sound.song(e.side, e.plan, { pan: e.side ? -0.3 : 0.3, gain: SONG_GAIN }); }
+    else if (e.type === 'syllable') { duetSig = ''; if (reduce && SG && SG.fromClasses) { try { sound.song(e.side, SG.fromClasses(e.side, [e.c], opts.seed + e.k), {}); } catch (er) { } } }
+    else if (e.type === 'sound') sound.play(e.name, e.opts || {});
+    else if (e.type === 'phrase') duetPhrase(e, now);
+    else if (e.type === 'verse') { var v = $('verse'); v.hidden = false; requestAnimationFrame(function () { v.classList.add('on'); }); }
+  }
+}
+/* ---- reduced motion: one still, the whole script, nothing plays by itself ---- */
+function stillShow() { var p = $('parkStill'); p.hidden = false; parkLists(); plateDraw($('psPlate'), 2, { pawn: 1, who: -1 }); $('psH').tabIndex = -1; try { $('psH').focus({ preventScroll: true }); } catch (e) { } }
+function stillGo() { $('parkStill').hidden = true; parkMark(); try { stage.focus({ preventScroll: true }); } catch (e) { } stage.scrollIntoView({ block: 'nearest' }); }
+/* ---- the duet panel ---- */
+function pct(x) { var v = x * 100; return v >= 0.95 ? String(Math.round(v)) : v < 0.05 ? '0' : v.toFixed(1); }   /* under one in a hundred a decimal is kept, so that equal small chances read as equal */
+function heat(b) { var u = Math.max(0, Math.min(1, b / 4)), A = [255, 253, 248], B = [168, 72, 31]; return 'rgb(' + A.map(function (a, i) { return Math.round(a + (B[i] - a) * u); }).join(',') + ')'; }
+function stripRow(h, open) {
+  var s = '<div class="durow' + (h.ear === false ? ' deaf' : '') + '"' + (h.ear === false ? ' title="Out of earshot: what the listener would have felt, had it heard"' : '') + '><em>' + mk(h.singer) + (h.motif >= 0 ? MOTIF[h.motif] : '') + '</em>';
+  for (var k = 0; k < 6; k++) { var b = h.bits[k];
+    s += b === undefined ? '<span></span>' : '<span class="' + (b >= 2.2 ? 'hot' : '') + (DU && h.motif >= 0 && h.classes[k] !== DU.MOTIFS[h.motif][k] ? ' slip' : '') + '" style="background:' + heat(b) + '" title="' + CLS[h.classes[k]] + ', ' + F.fix(b, 1) + ' bits">' + F.fix(b, 1) + '</span>'; }
+  return s + '</div>';
+}
+function duetDraw(d) {
+  if (!d) return; var sig = d.phrase + '|' + d.k + '|' + d.open + '|' + d.earshot + '|' + d.attenuate; if (sig === duetSig) return; duetSig = sig;
+  var started = d.phrase >= 0, s = d.singer, l = d.listener, b, m, barH = window.innerWidth <= 700 ? 24 : 38;
+  setT('duWho', !started ? 'Neither has sung yet. The Robin expects A to have just been sung, the Blue Tit C, so each expects a different next motif.' : d.open ? SIDE[s] + ' sings. ' + SIDE[l] + ' listens.' : SIDE[s] + ' has sung. ' + SIDE[l] + ' takes the next turn.');
+  for (b = 0; b < 2; b++) {
+    var p = d.q[b].map(pct), top = 0; for (m = 1; m < 4; m++) if (d.q[b][m] > d.q[b][top]) top = m;
+    setH('duQ' + b, p.map(function (v, j) { return '<span' + (j === top ? ' class="top"' : '') + '>' + N('dq' + b + j, d.q[b][j], v) + '<i style="height:' + Math.round(d.q[b][j] * barH) + 'px"></i>' + MOTIF[j] + '</span>'; }).join(''));
+    setT('duS' + b, !started ? 'listening' : b === s && d.open ? (d.attenuate ? 'singing, hearing turned down' : 'singing, hearing left on') : b === l && !d.earshot ? 'out of earshot' : 'listening');
+    document.querySelector('.ducol.c' + b).classList.toggle('on', started && d.open && b === s);
+  }
+  var pr = d.predWas && d.k > 0 ? d.predWas : d.pred, came = d.predWas && d.k > 0 ? d.came : -1;
+  setH('duPred', pr.map(function (v, j) { return '<span' + (j === came ? ' class="came"' : '') + '>' + N('dp' + j, v, p0(v)) + '<i style="height:' + Math.round(v * (barH - 6)) + 'px"></i>' + CLS[j] + '</span>'; }).join(''));
+  setT('duPredLab', came >= 0 ? 'Guess for the syllable that just came' : 'Guess for the next syllable');
+  setT('duPredWho', !started ? '' : '(' + side[l] + '’s, made before it came' + (came >= 0 ? '; the gold square is what came' : '') + ')');
+  var rows = d.history.slice(); if (d.open) rows.push({ singer: s, motif: d.motif, classes: d.classes, bits: d.bits, ear: d.earshot }); rows = rows.slice(-(window.innerWidth <= 700 ? 3 : 4));
+  var deaf = rows.some(function (h) { return h.ear === false; });
+  setT('duStripLab', deaf ? 'Surprise at each syllable, in bits. Greyed: what it would have felt, had it heard' : 'Surprise at each syllable, in bits');
+  if (DU) setH($('duBook').tBodies[0], '<tr><th></th>' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<th>' + n + '</th>'; }).join('') + '</tr>' + DU.MOTIFS.map(function (M, mi) { return '<tr' + (started && d.open && mi === d.motif ? ' class="sung"' : '') + '><th>' + MOTIF[mi] + '</th>' + M.map(function (c, k) { return '<td' + (started && d.open && k === d.k - 1 ? ' class="now"' : '') + '>' + CLS[c] + '</td>'; }).join('') + '</tr>'; }).join(''));
+  setH('duStrip', rows.length ? rows.map(stripRow).join('') : '<div class="durow"><em></em><span></span><span></span><span></span><span></span><span></span><span></span></div>');
+  setN('duGap', d.gap, F.fix(d.gap, 2));
+  var g = d.gapHistory, n = g.length, pts = g.map(function (v, j) { return (n > 1 ? 200 * j / (n - 1) : 0).toFixed(1) + ',' + (34 - 32 * Math.min(1, v)).toFixed(1); }).join(' ');
+  setH('duLine', '<polyline points="' + pts + '" fill="none" stroke="' + K.COL.viridian + '" stroke-width="1.6" vector-effect="non-scaling-stroke"/>');
+  $('duLine').setAttribute('aria-label', 'A small line of the gap over ' + n + ' phrases. It began at ' + F.fix(g[0], 2) + ' bits and stands at ' + F.fix(d.gap, 2) + '.');
+  setH($('duTable').tBodies[0], d.history.map(function (h) { return '<tr><td>' + (h.phrase + 1) + '</td><td>' + SIDE[h.singer] + '</td><td>' + MOTIF[h.motif] + '</td><td>' + h.classes.map(function (c) { return CLS[c]; }).join(', ') + '</td><td>' + h.bits.map(function (x) { return F.fix(x, 1); }).join(', ') + '</td><td>' + MOTIF[h.guess] + '</td><td>' + F.fix(h.gap, 2) + '</td></tr>'; }).join(''));
+  var cap = !d.earshot ? 'The listener hears nothing. Its belief drifts and the gap opens.' : !d.attenuate ? 'The singer now attends to its own voice, which reaches it a syllable late. It talks itself out of its motif.' : duCapUntil >= d.phrase ? 'Now and then one syllable is not enough, and the listener holds its old belief a moment longer.' : '';
+  setT('duCap', cap); $('duCap').hidden = !cap;
+}
+function duetPhrase(e, now) {
+  setT('duLive', SIDE[e.singer] + ' sang motif ' + MOTIF[e.motif] + '. ' + SIDE[1 - e.singer] + (e.ear === false ? ' could not hear. Its best guess was ' + MOTIF[e.guess] : ' guessed ' + MOTIF[e.guess]) + '. Gap ' + F.fix(e.gap, 2) + ' bits.');
+  var tell = 0; for (var k = 1; k < e.bits.length; k++) if (e.bits[k] > e.bits[tell]) tell = k;
+  if (!duCapOnce && tell >= 2 && e.bits[tell] > 1 && !e.slips) { duCapOnce = true; duCapUntil = director.duet().phrase + 1; }
+  duetSig = '';
+}
+/* ---- one frame of a mode that is not the cage ---- */
+function actFrame(a, now) {
+  if (plates || !$('plate').hidden) plateFrame(a, now);
+  if (a.mode === 'sky' || a.mode === 'return') duetDraw(a.duet || director.duet());
+  var w = $('parkWait'), hw = !(a.mode === 'park' && a.hold); if (w.hidden !== hw) w.hidden = hw; if (!hw && full && !actFrame.told) { actFrame.told = true; toast('Tap the picture, or press Enter, for the next line.'); }
+}
+/* ---- wiring ---- */
+$('bSound').addEventListener('click', function () { setSound(!sound.enabled); });
+$('tapSound').addEventListener('click', function () { setSound(true); });
+$('bSkip').addEventListener('click', function () { actSkip(performance.now()); });
+$('bCage').addEventListener('click', function () { backToCage(performance.now()); });
+$('parkAgain').addEventListener('click', function () { $('bPark').click(); if (!reduce) stage.scrollIntoView({ block: 'nearest' }); });
+$('bPark').addEventListener('click', function () { if (reduce) { stillShow(); $('parkStill').scrollIntoView({ block: 'nearest' }); } else startPark(performance.now()); });
+$('bRelease').addEventListener('click', function () { if (releaseWant) { releaseWant = false; chrome(); } else startRelease(performance.now()); });
+$('psGo').addEventListener('click', stillGo);
+$('bBegin').addEventListener('click', function () { beginGo(true); });
+$('bBeginQ').addEventListener('click', function () { beginGo(false); });
+$('duEar').checked = !io.earshot; $('duAtt').checked = !io.attenuate;
+$('duEar').addEventListener('change', function () { io.earshot = !this.checked; duetSig = ''; });
+$('duAtt').addEventListener('change', function () { io.attenuate = !this.checked; duetSig = ''; });
+$('duStep').addEventListener('click', function () { io.step = 1; kick(); });
+$('speech').addEventListener('click', function (e) { if (actMode === 'park' && !e.target.closest('summary,details,label,input')) io.step = 1; });
+if (soundWant) { $('dSound').checked = true; var wakeSound = function (e) { document.removeEventListener('click', wakeSound, true); document.removeEventListener('keydown', wakeSound, true); var t = e.target; if (soundWant && !(t && t.closest && t.closest('#bSound,#dSound,#tapSound'))) setSound(true); }; document.addEventListener('click', wakeSound, true); document.addEventListener('keydown', wakeSound, true); }
+parkLists();
+
 /* ------------------------------------------------------------ the frame loop ------------------------------------------------------------ */
 var lastNumT = 0, lastChartT = 0, raf = 0, visible = true, onScreen = true, ticks = 0, drawn = false, readyRes, lastRev = -1;
 var ready = new Promise(function (res) { readyRes = res; });
@@ -937,6 +1153,7 @@ function crrTags() {
   pts.forEach(function (p, i) { var q = scene.projectPoint(p), e = $('rt' + i); e.style.display = q.visible ? '' : 'none'; e.style.left = q.x + 'px'; e.style.transform = q.x < mid.x ? 'translate(calc(-100% - 6px),-50%)' : 'translate(6px,-50%)';   /* the tag stands on the outer side of the ruler, off the pieces */ e.style.top = (q.y + (i === 2 ? 14 : i === 0 ? -14 : 0)) + 'px'; });
 }
 function periodic(now) {
+  if (actMode !== 'cage') { if (now - lastNumT >= 450) { lastNumT = now; chrome(); } return; }   /* the numbers of the game are not refreshed while the birds are away */
   if (now - lastNumT >= 450) {
     lastNumT = now; chrome(); strip(); ladder(); maths(); lessonLive(); posters();
     if (!deck.hidden) { if (curTab === 'layers') laySay(); else if (curTab === 'minds') minds(); else if (curTab === 'clocks') clocksTab(); else dialsTab(); }
@@ -953,17 +1170,27 @@ var wasLost = false, scnPaused = null;
 function frame(now) {
   raf = 0;
   if (!visible || !(onScreen || lessonN > 0 || !deck.hidden)) return;
-  var events = [], lines = [];
-  if (!introDone && !introT0) introT0 = now;
-  if (introDone || now - introT0 > 6500) { if (!introDone) introSkip(); introDone = true; events = match.tick(now); ticks++; }
-  lines = speech.feed(events, st, now);
+  var events = [], lines = [], away = false;
+  if (director) {
+    io.state = st; io.slow = !!speech.settings().slow; io.aspect = glC.clientWidth / Math.max(1, glC.clientHeight);
+    var a = director.tick(now, io); io.step = 0; actEvents(director.events(), now);
+    actNow = a; aux.act = a.mode === 'cage' && !a.moving ? null : a; away = director.mode !== 'cage';
+    if (away) actFrame(a, now);
+    else if (releaseWant && st.beat.name !== 'commit' && st.beat.name !== 'move') startRelease(now);
+  }
+  if (!away) {
+    if (!introDone && !introT0) introT0 = now;
+    if (introDone || now - introT0 > 6500) { if (!introDone) introSkip(); introDone = true; events = match.tick(now); ticks++; }
+    lines = speech.feed(events, st, now);
+  }
   aux.brk = speech.breakTick(now);
   if (aux.say && now - aux.say.t0 > 1200) aux.say = null;
   onEvents(events, lines, now, false);
   breakUi(now);
   if (scnPaused !== !!st.paused) { scnPaused = !!st.paused; scene.setPaused(scnPaused); }   // the model is paused from several places; the picture follows the model
-  var r = onScreen || !introDone ? scene.draw(st, now, aux) || {} : {};   // off the screen the model still ticks for a lesson or the deck; the picture is not drawn
-  if (!introDone && r.introDone) { introDone = true; sound.play('wing'); }
+  var r = (onScreen || !introDone) && $('plate').hidden ? scene.draw(st, now, aux) || {} : {};   // under a painted plate there is nothing to draw   // off the screen the model still ticks for a lesson or the deck; the picture is not drawn
+  if (plates === null) plates = wantPlates();
+  if (!away && !introDone && r.introDone) { introDone = true; sound.play('wing'); }
   crrTags();
   if (events.length || st.beat.name === 'think' || st.beat.name === 'move') { if (now - lastNumT > 150) chrome(); }
   periodic(now);
@@ -1003,6 +1230,13 @@ moveList(true); gridNames();
   if (qTier !== null) all('[data-q]').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.q === qTier ? 'true' : 'false'); });
 })();
 emptyLine(); tab(curTab); chrome(); tierSay(); dialsTab(); posters(); strip(); ladder(); maths();
+/* the first mode (Act 2, 2.1): the park plays by itself once a session, and never over a deep link */
+(function firstMode() {
+  if (!director) return;
+  var deep = ['ply', 'fen', 'mode', 'lesson', 'break', 'tab', 'x', 'shot', 'in', 'still', 'guess', 'poster', 'act'].some(function (k) { return k in Q; }), now = performance.now();
+  if (Q.act === 'release' || Q.act === 'sky') { introSkip(); introDone = true; if (Q.act === 'sky') startSky(now); else startRelease(now, true); return; }
+  if (canPark && Q.park !== '0' && (Q.park === '1' || (!deep && !parkSeen()))) { if (reduce) stillShow(); else if (startPark(now) && Q.park !== '1' && !sound.enabled) beginShow(true); }
+})();
 if (still) scene.setPaused(true);
 /* the Museum return link (house pattern) */
 (function () { var f = Q.from, s = Q.stop; if (!f || !/^[\w\-./]+\.html$/.test(f)) return; var a = document.querySelector('a.home'); if (a) { a.href = f + (s && /^[\w-]+$/.test(s) ? '#' + s : ''); a.textContent = '← Back'; } })();
@@ -1018,6 +1252,11 @@ window.BIRDBOARD = {
   guess: function (s) { return guessSubmit(s); },
   said: function () { return speech.recent; },
   numbers: function () { var o = {}; for (var id in NUM) { var e = $(id); if (e && e.textContent === NUM[id].text) o[id] = NUM[id]; } return o; },
+  act: function () { return actNow && actMode !== 'cage' ? actNow : null; }, actMode: function () { return actMode; }, flight: director, duet: function () { return director ? director.duet() : null; },
+  setAct: function (mode, o) { o = o || {}; var now = performance.now(), r = false;
+    if (mode === 'park') r = startPark(now); else if (mode === 'release') r = startRelease(now, true); else if (mode === 'sky') r = startSky(now); else if (mode === 'return') r = backToCage(now); else if (mode === 'cage') { var g = 0; while (actMode !== 'cage' && g++ < 4) actSkip(now); r = true; }
+    if (director && o.t !== undefined) director.seek(o.t); kick(); return r; },
+  actSkip: function () { return actSkip(performance.now()); }, setSound: setSound, io: io, begin: beginGo, beginWaiting: function () { return beginWait; },
   ticks: function () { return ticks; }, shot: function () { return shot; }, layers: function () { return Object.assign({}, layers); }, refresh: function () { lastNumT = 0; lastChartT = 0; periodic(performance.now()); },
   ready: ready
 };

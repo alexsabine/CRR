@@ -21,6 +21,8 @@ async function open(q, o) {
   await p.route(/(museum\/img\/ball\.png|favicon\.ico)$/, r => { const f = path.join(__dirname, '..', '..', r.request().url().replace(/^.*\/(museum\/img\/ball\.png|favicon\.ico)$/, '$1')); fs.existsSync(f) ? r.fulfill({ status: 200, body: fs.readFileSync(f) }) : r.abort(); });
   p.on('requestfailed', r => p.failed.push(r.url()));
   if (o.init) await p.addInitScript(o.init);
+  if (!o.park && !/(^|&)park=/.test(q || '')) q = (q ? q + '&' : '') + 'park=0';   /* the prologue is its own set of checks (A1 to A8); every other check starts in the cage */
+  if (o.park === 'bare') q = q.replace(/(^|&)park=bare/, '');
   await p.goto('file://' + FILE + (q ? '?' + q : ''));
   await p.waitForFunction(() => window.BIRDBOARD, null, { timeout: 60000 }).catch(() => { });
   await p.evaluate(() => window.BIRDBOARD && Promise.race([window.BIRDBOARD.ready, new Promise(r => setTimeout(r, 15000))])).catch(() => { });
@@ -410,7 +412,7 @@ T[25] = async () => {
 
 T[26] = async () => {
   const size = fs.statSync(FILE).size, gz = require('zlib').gzipSync(fs.readFileSync(FILE)).length;
-  ok(26, 'built size under 520 KB (and 160 KB gzipped)', size < 520 * 1024 && gz < 160 * 1024, size + ' bytes, ' + gz + ' gzipped');
+  ok(26, 'built size under the 950 KB figure of Act 2 (and 300 KB gzipped)', size < 950 * 1024 && gz < 300 * 1024, size + ' bytes, ' + gz + ' gzipped');
   const p = await open('still', { wait: 200 });
   const r = await p.evaluate(() => { const K = BIRDBOARD.K, t = document.body.textContent, bad = []; const need = (c, s) => { if (!(c && t.indexOf(s) >= 0)) bad.push(s + ' (' + c + ')'); };
     need(K.DEPTHS.length * K.GAMMAS.length === 15, 'fifteen ideas'); need(Math.abs(K.FORGET - 0.05) < 1e-9, 'a twentieth'); need(K.GUESS.seeds === 4, 'four seeds'); need(K.COUNTER_MAX === 100, '100'); need(K.TAKEBACKS === 1, 'one take'); need(K.DEPTHS.join() === '1,2,3', 'one to three moves ahead');
@@ -444,6 +446,126 @@ T[27] = async () => {
   const p = await open('seed=11', { wait: 300 }); const over = await p.evaluate(async () => { const B = BIRDBOARD; B.match.setSpeed('instant'); const t0 = Date.now(); while (!B.state().over && Date.now() - t0 < 240000) await new Promise(r => setTimeout(r, 50)); B.setShot('sky'); B.refresh(); return { over: B.state().over, head: B.state().head, stars: B.state().stars.length, cap: document.getElementById('cap').textContent }; });
   await p.waitForTimeout(2500); await shot(p, 'game-over-sky'); await p.evaluate(() => BIRDBOARD.setShot('arch')); await p.waitForTimeout(2000); await shot(p, 'game-over-arch');
   ok(27, 'a whole game reaches its end with the stars counted', over.over && /The game is over/.test(over.cap), JSON.stringify(over)); await p.done();
+};
+
+/* ============================================ Act 2: the park, the release, the sky (addendum 11.4) ============================================ */
+const A2 = '(' + (() => ({ m: BIRDBOARD.actMode(), t: (BIRDBOARD.act() || {}).t, ply: BIRDBOARD.state().head })).toString() + ')()';
+const vis = (p, id) => p.evaluate(id => { const e = document.getElementById(id); if (!e || e.hidden) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }, id);
+const snapState = p => p.evaluate(() => { const s = BIRDBOARD.state(); return JSON.stringify({ board: s.board, head: s.head, view: s.view, toMove: s.toMove, paused: s.paused, mode: s.mode, pieces: s.pieces.map(x => [x.side, x.type, x.sq, x.travel]) }); });
+T[30] = async () => {   /* A1, A3, A4, A8 */
+  let p = await open('', { park: 'bare', wait: 3000 });
+  const a0 = await p.evaluate(A2), v0 = [await vis(p, 'bBegin'), await vis(p, 'bBeginQ'), await vis(p, 'bSkip')], ac0 = await p.evaluate(() => BIRDBOARD.sound.state().ctx);
+  ok('A1a', 'first visit: a still card with "Begin with sound" and "Begin quietly"; the park clock waits at nought; Skip is offered; no sound context yet', a0.m === 'park' && a0.t === 0 && a0.ply === 0 && v0.every(Boolean) && ac0 === 'none', JSON.stringify(a0) + ' ' + v0 + ' ' + ac0);
+  await p.click('#bBeginQ'); await p.waitForTimeout(1500);
+  const a = await p.evaluate(A2), v = [await vis(p, 'bSkip'), await vis(p, 'tapSound'), !(await vis(p, 'bBegin'))], sb = await p.evaluate(() => document.getElementById('bSound').textContent);
+  ok('A1', 'begun quietly: mode park, the clock runs, model not ticked, Skip and Tap for sound shown, Sound: off', a.m === 'park' && a.t > 500 && a.ply === 0 && v.every(Boolean) && sb === 'Sound: off', JSON.stringify(a) + ' ' + v + ' ' + sb);
+  await p.evaluate(() => BIRDBOARD.flight.seek(20000)); await p.waitForTimeout(400); const tapLate = await vis(p, 'tapSound');
+  ok('A1b', 'the invitation to sound is still there late in the park (line 9)', tapLate, String(tapLate));
+  const a3 = await p.evaluate(() => { const L = BBFlight.TIMELINE.lines, P = BBSpeech.PARK; return { cues: JSON.stringify(BBPark.CUES) === JSON.stringify(BBFlight.TIMELINE.human), n: P.length, who: P.every((u, i) => u.who === L[i].who && u.id === L[i].id), say: P.every(u => u.say === BBSong.say(u.id)) }; });
+  ok('A3', 'park cues equal the timeline; 14 lines match the timeline in bird and phrase; the letters are the song module\'s', a3.cues && a3.n === 14 && a3.who && a3.say, JSON.stringify(a3));
+  await p.click('#bSkip'); await p.waitForTimeout(200);
+  const b = await p.evaluate(() => ({ m: BIRDBOARD.actMode(), key: sessionStorage.getItem('tbob.park'), intro: BIRDBOARD.dbg().parts.world ? BIRDBOARD.dbg().parts.world.intro : null }));
+  await p.reload(); await p.waitForFunction(() => window.BIRDBOARD); await p.waitForTimeout(800); const c = await p.evaluate(A2);
+  ok('A4', 'Skip from the park: cage within 200 ms, key stored; after a reload the cage at once', b.m === 'cage' && b.key === '1' && c.m === 'cage', JSON.stringify(b) + ' ' + JSON.stringify(c)); const e1 = p.errs.slice(); await p.done();
+  p = await open('ply=20', { park: 'bare', wait: 800 }); const d = await p.evaluate(A2);
+  ok('A8', 'a deep link (ply=20) has no park', d.m === 'cage' && d.ply >= 20 && !e1.length && !p.errs.length, JSON.stringify(d) + ' ' + e1.concat(p.errs).join('|')); await p.done();
+};
+T[31] = async () => {   /* A2: every line on the card, with its letters */
+  const p = await open('park=1&hold=1', { wait: 800 });
+  const r = await p.evaluate(async () => { const L = BBFlight.TIMELINE.lines, out = []; for (let i = 0; i < L.length; i++) { BIRDBOARD.flight.seek(L[i].t + 30); await new Promise(r => setTimeout(r, 120)); const el = document.getElementById('line'); out.push(el.textContent.indexOf(BBSpeech.PARK[i].text) >= 0 && (el.querySelector('.song') || {}).textContent === BBSpeech.PARK[i].say); } return { out, twin: document.querySelectorAll('#parkList li').length }; });
+  ok('A2', 'park=1&hold=1: each of the 14 lines reaches the card with its song letters; the text twin lists 14', r.out.length === 14 && r.out.every(Boolean) && r.twin === 14 && !p.errs.length, JSON.stringify(r) + p.errs.join('|')); await p.done();
+};
+T[32] = async () => {   /* A5: the whole prologue, watched */
+  if (QUICK) return;
+  const p = await open('park=1&q=1', { wait: 500 }); const t0 = Date.now(); let m = null;
+  await shot(p, 'a2-park-0'); await p.waitForTimeout(12000); await shot(p, 'a2-park-12');
+  while (Date.now() - t0 < 60000) { m = await p.evaluate(A2); if (m.m === 'cage') break; await p.waitForTimeout(250); }
+  const s = (Date.now() - t0) / 1000, perch = await p.evaluate(() => BIRDBOARD.dbg().act);
+  ok('A5', 'the prologue runs by itself into the cage (under 45 s on a real GPU; this software one is allowed 60) with ply 0 or 1', m.m === 'cage' && m.ply <= 1 && s < 60 && !p.errs.length, s.toFixed(1) + ' s ' + JSON.stringify(m) + ' ' + p.errs.join('|')); await shot(p, 'a2-cage'); await p.done();
+};
+T[33] = async () => {   /* A6, A7 */
+  let p = await open('', { park: 'bare', ctx: { reducedMotion: 'reduce' }, wait: 1200 });
+  const a = await p.evaluate(() => ({ m: BIRDBOARD.actMode(), h: document.getElementById('psH').textContent, n: document.querySelectorAll('#psList li').length, shown: !document.getElementById('parkStill').hidden, btn: document.getElementById('psGo').textContent, paused: BIRDBOARD.state().paused }));
+  await p.click('#psGo'); const gone = await p.evaluate(() => document.getElementById('parkStill').hidden);
+  ok('A6', 'reduced motion: no park mode; a still panel with the heading, 14 lines and Go to the board, which removes it', a.m === 'cage' && a.shown && a.h === 'In the park, before' && a.n === 14 && a.btn === 'Go to the board' && gone && !p.errs.length, JSON.stringify(a)); await p.done();
+  for (const q of ['q=0&park=1', 'nogl=1&park=1', 'gl1&park=1']) {
+    p = await open(q, { wait: 5200 });
+    const b = await p.evaluate(() => { const c = document.getElementById('plate'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let lo = 255, hi = 0; for (let i = 0; i < d.length; i += 4003) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); } return { hidden: c.hidden, spread: hi - lo, alt: c.getAttribute('aria-label'), line: document.getElementById('line').textContent, m: BIRDBOARD.actMode() }; });
+    await p.evaluate(() => BIRDBOARD.flight.seek(32400)); let m = null; for (let i = 0; i < 40; i++) { await p.waitForTimeout(250); m = await p.evaluate(A2); if (m.m === 'cage') break; }
+    ok('A7', q + ': the painted plate is shown and not blank, a line is on the card, and the mode reaches cage', !b.hidden && b.spread > 40 && b.alt && /Is he going to move/.test(b.line) && m.m === 'cage' && !p.errs.length, JSON.stringify(b).slice(0, 200) + ' ' + JSON.stringify(m) + p.errs.join('|')); await p.done();
+  }
+};
+T[34] = async () => {   /* B1, B2, B5, B6, B7 */
+  const p = await open('q=1', { wait: 600 }); await playTo(p, 6, 20000); await p.evaluate(() => { BIRDBOARD.match.setSpeed('calm'); });
+  const br = await p.evaluate(async () => { BIRDBOARD.takeBreak(0); await new Promise(r => setTimeout(r, 2500)); const h = document.getElementById('bRelease').hidden; BIRDBOARD.takeBreak(-1); await new Promise(r => setTimeout(r, 2500)); return h; });
+  const mid = await p.evaluate(async () => { const B = BIRDBOARD; B.setPaused(false); const t0 = Date.now(); while (Date.now() - t0 < 15000 && B.state().beat.name !== 'move' && B.state().beat.name !== 'commit') await new Promise(r => setTimeout(r, 8)); const beat = B.state().beat.name; document.getElementById('bRelease').click(); return { beat, txt: document.getElementById('bRelease').textContent, m: B.actMode() }; });
+  ok('B7', 'no release during a break; "After this move" while a piece is in the air', br === true && (mid.txt === 'After this move' || mid.m === 'release') , br + ' ' + JSON.stringify(mid));
+  let m = null; for (let i = 0; i < 60; i++) { m = await p.evaluate(A2); if (m.m !== 'cage') break; await p.waitForTimeout(100); }
+  const before = await snapState(p); const rel = await p.evaluate(async () => { const F = BIRDBOARD.flight, S = BIRDBOARD.scene, t0 = Date.now(), sz = () => BIRDBOARD.dbg().size; let st = -1, n = 0, out = [], lastT = -1e9; while (Date.now() - t0 < 40000 && F.mode === 'release') { const t = F.dbg().t; if (st < 0 && t >= 3400) st = F.dbg().pieces.standing; if (t - lastT >= 100) { lastT = t; n++; const z = sz(); for (let b = 0; b < 2; b++) { const x = S.birdBox(b), cx = x.x + x.w / 2, cy = x.y + x.h / 2; if (!(cx >= 0 && cx <= z[0] && cy >= 0 && cy <= z[1])) out.push(Math.round(t) + ':' + b); } } await new Promise(r => setTimeout(r, 16)); } if (st < 0) st = F.dbg().pieces.standing; return { st, n, out }; }), st = rel.st;   /* on the director's clock: a slow frame counts as 100 ms at most, so a software GPU runs the release slower than the wall clock */ await shot(p, 'a2-release');
+  let s = null; for (let i = 0; i < 40; i++) { s = await p.evaluate(A2); if (s.m === 'sky') break; await p.waitForTimeout(150); }
+  const same = (await snapState(p)) === before;
+  ok('B1b', 'release: the middle of each bird is inside the picture at every 100 ms of the release (the escape is on screen)', rel.n >= 30 && rel.out.length === 0, rel.n + ' samples, out: ' + rel.out.slice(0, 12).join(' '));
+  ok('B1', 'release: no piece standing at 3.4 s on the director clock; mode sky; the model untouched', st === 0 && s.m === 'sky' && same, 'standing ' + st + ' ' + JSON.stringify(s) + ' same ' + same);
+  await p.waitForTimeout(14000); await shot(p, 'a2-sky');
+  const d = await p.evaluate(() => { const D = BIRDBOARD.duet(), sum = b => [...document.querySelectorAll('#duQ' + b + ' b')].reduce((a, e) => a + (+e.textContent), 0); return { vis: !document.getElementById('duet').hidden, n: D.history.length + (D.phrase - D.history.length + 1 > 0 ? D.phrase + 1 - D.history.length : 0), sums: [sum(0), sum(1)], shown: document.getElementById('duGap').textContent, gap: D.gap, live: document.getElementById('duLive').textContent, wide: document.getElementById('duet').scrollWidth <= document.getElementById('duet').clientWidth + 1 }; });
+  ok('B2', 'sky: the panel is shown; at least 3 phrases in 14 s; belief bars sum to 100; the gap shown is the model\'s and under 0.1', d.vis && d.n >= 3 && Math.abs(d.sums[0] - 100) <= 1 && Math.abs(d.sums[1] - 100) <= 1 && Math.abs(+d.shown - d.gap) <= 0.006 && d.gap < 0.1 && /sang motif [A-D]\. .* guessed [A-D]\. Gap \d\.\d\d bits\./.test(d.live) && d.wide, JSON.stringify(d));
+  let v = null; for (let i = 0; i < 80; i++) { v = await p.evaluate(() => { const e = document.getElementById('verse'); return { on: !e.hidden, t: e.firstChild.textContent, c: e.querySelector('cite').textContent }; }); if (v.on) break; await p.waitForTimeout(250); }
+  const QJ = JSON.parse(fs.readFileSync(path.join(__dirname, 'quotes.json'), 'utf8')).quotes.map(q => q.text);
+  ok('B6', 'the Blake line appears after convergence, as in quotes.json, with its source', v.on && QJ.includes(v.t) && /plate 7/.test(v.c), JSON.stringify(v));
+  await p.click('#bCage'); let c = null; const t0 = Date.now(); for (let i = 0; i < 60; i++) { c = await p.evaluate(A2); if (c.m === 'cage') break; await p.waitForTimeout(100); }
+  const after = await snapState(p), sec = (Date.now() - t0) / 1000; await p.waitForTimeout(700); const act = await p.evaluate(() => BIRDBOARD.aux().act); await shot(p, 'a2-back');
+  ok('B5', 'Back to the cage: cage within 4 s (6 allowed here), the model as before the release, no act left on the picture', c.m === 'cage' && sec < 6 && after === before && act === null && !p.errs.length, sec.toFixed(1) + ' s same ' + (after === before) + ' ' + p.errs.join('|'));
+  const h0 = c.ply; await p.evaluate(() => { BIRDBOARD.match.setSpeed('brisk'); BIRDBOARD.setPaused(false); }); await p.waitForTimeout(6000); const h1 = (await p.evaluate(A2)).ply;
+  ok('B5', 'and the game plays on from there', h1 > h0, h0 + ' to ' + h1); await p.done();
+};
+T[35] = async () => {   /* B3, B4 */
+  for (const [q, name] of [['act=sky&earshot=0', 'ear'], ['act=sky&att=0', 'att']]) {
+    const p = await open(q, { wait: 300 });
+    const r = await p.evaluate(async name => { const B = BIRDBOARD, t0 = Date.now(); let worst = 0, n = 0, seen = -1; while (Date.now() - t0 < 40000) { const D = B.duet(); D.history.forEach(h => { if (h.phrase > seen) { seen = h.phrase; n++; worst = Math.max(worst, h.slips); } }); if (name === 'ear' ? n >= 8 : (n >= 10 || worst >= 2)) break; await new Promise(r => setTimeout(r, 100)); } const gh = B.duet().gapHistory.slice(1); return { n, worst, gap: gh.reduce((a, b) => a + b, 0) / Math.max(1, gh.length), cap: document.getElementById('duCap').textContent, m: B.actMode() }; }, name);
+    if (name === 'ear') ok('B3', 'earshot=0: over 8 phrases the mean gap is over 0.3 (one phrase alone can agree by chance) and the caption says why', r.m === 'sky' && r.n >= 8 && r.gap > 0.3 && /hears nothing/.test(r.cap) && !p.errs.length, JSON.stringify(r));
+    else ok('B3', 'att=0: within 10 phrases one has two or more syllables off its motif', r.m === 'sky' && r.worst >= 2 && /a syllable late/.test(r.cap) && !p.errs.length, JSON.stringify(r));
+    if (name === 'ear') { const w = await p.evaluate(() => document.getElementById('duWhy').textContent.trim()); ok('B4', 'the explanation is under 120 words and says "It is not their model."', w.split(/\s+/).length < 120 && w.indexOf('It is not their model.') >= 0, w.split(/\s+/).length + ' words'); }
+    await p.done();
+  }
+};
+T[36] = async () => {   /* C1, C2, C3 */
+  const init = () => { window.__ac = 0; ['AudioContext', 'webkitAudioContext'].forEach(k => { const O = window[k]; if (!O) return; window[k] = function (...a) { window.__ac++; return new O(...a); }; window[k].prototype = O.prototype; }); };
+  let none = [];
+  for (const q of ['park=1', 'park=1&sound=1', 'act=release&sound=1', 'act=sky']) { const p = await open(q, { init, wait: 2500 }); none.push(await p.evaluate(() => window.__ac)); await p.done(); }
+  ok('C1', 'no AudioContext before a gesture in park, release and sky, with and without sound=1', none.every(n => n === 0), none.join(','));
+  const p = await open('park=1', { init, wait: 4000 });
+  const c3 = await p.evaluate(() => BIRDBOARD.sound.render({ what: 'song', id: 'B1' }).then(r => ({ peak: r.peak, rms: r.rms, ac: window.__ac })));
+  ok('C3', 'sound.render of a song resolves with sound off and makes no live context', c3.peak > 0.01 && c3.peak < 0.9 && c3.ac === 0, JSON.stringify(c3));
+  await p.click('#tapSound'); const a = await p.evaluate(async () => { let v = 0; const t0 = Date.now(); while (Date.now() - t0 < 6000) { v = Math.max(v, BIRDBOARD.sound.state().voices); await new Promise(r => setTimeout(r, 60)); } return { v, amb: BIRDBOARD.sound.state().ambience, en: BIRDBOARD.sound.enabled, btn: document.getElementById('bSound').textContent, box: document.getElementById('dSound').checked, tap: document.getElementById('tapSound').hidden, song: BIRDBOARD.sound.played.song }; });
+  await p.click('#bSkip'); await p.waitForTimeout(1300); const b = await p.evaluate(() => BIRDBOARD.sound.state().ambience);
+  await p.evaluate(() => BIRDBOARD.setAct('sky')); await p.waitForTimeout(3500); const c = await p.evaluate(() => ({ amb: BIRDBOARD.sound.state().ambience, song: BIRDBOARD.sound.played.song }));
+  ok('C2', 'sound on in the park: voices during a line, bed park; cage none; sky bed sky and the duet is sung', a.v > 0 && a.amb === 'park' && a.en && a.btn === 'Sound: on' && a.box && a.tap && b === null && c.amb === 'sky' && c.song > a.song && !p.errs.length, JSON.stringify(a) + ' ' + b + ' ' + JSON.stringify(c) + p.errs.join('|')); await p.done();
+};
+T[37] = async () => {   /* D1 (new strings), D3, D4 */
+  const html = fs.readFileSync(FILE, 'utf8'), body = html.slice(html.indexOf('<body'), html.indexOf('<script>\n'));
+  const p = await open('act=sky', { wait: 1500 });
+  const txt = await p.evaluate(() => ['duet', 'parkStill', 'parkBox', 'parksky', 'bSound', 'bSkip', 'bCage', 'bPark', 'bRelease', 'tapSound', 'parkNote', 'begin'].map(id => { const e = document.getElementById(id); return e.textContent + ' ' + (e.title || ''); }).join(' ') + ' ' + BBSpeech.PARK.map(u => u.text + ' ' + u.say).join(' ') + ' ' + BBPark.PLATE_ALT.join(' '));
+  const bad = []; if (/!/.test(txt)) bad.push('exclamation mark'); if (/—/.test(txt)) bad.push('em-dash'); if (/\b(color|center|synthesized|modeled|neighbor)\b/i.test(txt)) bad.push('American spelling');
+  if (/minimi[sz]e[sd]? expected free energy/i.test(txt)) bad.push('expected free energy in the sky');
+  ok('D1', 'Act 2 copy: no exclamation mark, no em-dash, British spelling, no claim of expected free energy in the sky', !bad.length, bad.join(', '));
+  ok('D1', 'the page says the song is synthesised and not a recording, at the button, the park card and the notes', (body.match(/[Nn]ot a recording/g) || []).length >= 3 && /It is not a recording, and a real robin would not be fooled/.test(body) && !/\brecorded (robin|blue tit|song)/i.test(body), String((body.match(/[Nn]ot a recording/g) || []).length));
+  const k = await p.evaluate(async () => { const out = {}; for (const id of ['bSound', 'bCage', 'duEar', 'duAtt']) { const e = document.getElementById(id); e.focus(); const cs = getComputedStyle(e); out[id] = document.activeElement === e && (e.textContent.trim() || e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].textContent.trim())) ? (cs.outlineStyle !== 'none' || cs.boxShadow !== 'none' ? 'ring' : 'no ring') : 'no focus'; } return out; });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300); const esc1 = (await p.evaluate(A2)).m; await p.keyboard.press('Escape'); await p.waitForTimeout(300); const esc2 = (await p.evaluate(A2)).m;
+  ok('D3', 'keyboard: the new controls take focus and have names; Escape in the sky goes back, and Escape again skips to the cage', Object.values(k).every(v => v !== 'no focus') && esc1 === 'return' && esc2 === 'cage', JSON.stringify(k) + ' ' + esc1 + ' ' + esc2); await p.done();
+  for (const [w, h] of [[390, 844], [820, 1180], [1440, 900]]) for (const q of ['park=1&hold=1', 'act=sky', '']) {
+    const p2 = await open(q, { w, h, wait: 1200 });
+    const r = await p2.evaluate(() => { const ids = ['bSound', 'bSkip', 'bCage', 'tapSound', 'bPark', 'bRelease', 'bFull', 'bDeck', 'bPause', 'bNext', 'bView', 'bBreak'], R = [], bad = []; ids.forEach(id => { const e = document.getElementById(id); if (!e || e.hidden) return; const r = e.getBoundingClientRect(); if (r.width > 0 && getComputedStyle(e).display !== 'none') R.push([id, r]); });
+      for (let i = 0; i < R.length; i++) { const a = R[i][1]; if (a.left < -1 || a.right > innerWidth + 1) bad.push(R[i][0] + ' off the side'); if (a.width < 43 || a.height < 43) bad.push(R[i][0] + ' small ' + Math.round(a.width) + 'x' + Math.round(a.height)); for (let j = i + 1; j < R.length; j++) { const b = R[j][1]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(R[i][0] + ' over ' + R[j][0]); } }
+      const d = document.getElementById('duet'); return { bad, side: document.documentElement.scrollWidth <= innerWidth + 1, duet: d.hidden || d.scrollWidth <= d.clientWidth + 1 }; });
+    ok('D4', w + 'x' + h + ' ' + (q || 'cage') + ': no new control overlaps another, is under 44 px or leaves the page; nothing scrolls sideways', !r.bad.length && r.side && r.duet && !p2.errs.length, JSON.stringify(r) + p2.errs.join('|')); await shot(p2, 'a2-' + w + '-' + (q.replace(/\W+/g, '_') || 'cage')); await p2.done();
+  }
+};
+T[38] = async () => {   /* D2: the stub build */
+  const out = path.join(SCR, 'act2', 'stub-test.html'); require('child_process').execFileSync('python3', [path.join(__dirname, 'build.py'), '--stub', '--out', out]);
+  const keep = FILE; const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' })); await p.goto('file://' + out); await p.waitForFunction(() => window.BIRDBOARD); await p.waitForTimeout(1500);
+  const r = await p.evaluate(() => ({ m: BIRDBOARD.actMode(), park: document.getElementById('bPark').hidden, rel: document.getElementById('bRelease').hidden, snd: !document.getElementById('bSound').hidden }));
+  ok('D2', 'the --stub build loads with no park button, no release button and no error', r.m === 'cage' && r.park && r.rel && r.snd && !errs.length, JSON.stringify(r) + errs.join('|')); await ctx.close();
 };
 
 (async () => {

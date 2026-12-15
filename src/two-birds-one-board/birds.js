@@ -8,6 +8,9 @@
    BBBirds.pose(side, state, aux, nowMs, mem) -> Pose                                 pure, given mem
    BBBirds.skin(side, pose) -> { joints: Float32Array(144), M, points }                pure
    BBBirds.FIELD_MARKS                         plumage regions and colours, by bird and region id
+   Act 2 (engineer F): BBBirds.FLIGHT, BBBirds.wingbeat(side, tMs, o) (pure), BBBirds.buildWings(side, tier), BBBirds.homeX(side, state).
+   When frame.aux.act.birds[side] is there the part places the bird from it (addendum 5.5); with none, pose() runs as it always did.
+   The open wings are a second drawable with four joints of its own (armL, handL, armR, handR), because the body rig uses all twelve.
    mem is the bird part's small memory. Before a call the part also puts there what a bird may know of the frame:
    mem.env (frame.env), mem.cursor, mem.reduce, mem.paused. All are optional.
    A bird's own frame: +z is forward (the bill), +y up, +x its left. The root is the point between its feet. */
@@ -68,7 +71,7 @@ var FIELD_MARKS = {
     0: { name: 'crown', colour: '#3577cf' }, 1: { name: 'forehead band, cheeks, chin', colour: '#f5f3ec' }, 2: { name: 'eye line, collar, small bib', colour: '#1c2a4d' },
     3: { name: 'nape', colour: '#2f5fa8' }, 4: { name: 'back', colour: '#8c9a4c' }, 5: { name: 'wings and tail', colour: '#3f6fb3' },
     6: { name: 'wing bar', colour: '#f2f0e8' }, 7: { name: 'underparts', colour: '#e7cf47' }, 8: { name: 'belly line', colour: '#2a3445' },
-    9: { name: 'bill', colour: '#22201f' }, 10: { name: 'legs', colour: '#62758a' }, 11: { name: 'eye', colour: '#17110d' }, 12: { name: 'flight feathers', colour: '#3a5488' }
+    9: { name: 'bill', colour: '#262b33' }, 10: { name: 'legs', colour: '#62758a' }, 11: { name: 'eye', colour: '#17110d' }, 12: { name: 'flight feathers', colour: '#3a5488' }
   }
 };
 var KEYS = ['robin', 'tit'];
@@ -87,8 +90,8 @@ var SP = [
   { key: 'tit', stance: 34 * RAD, H: 0.9, zc: 0, neckMax: 0.4, hold: 260, snap: 65, breath: 2.3, hopMax: 0.3,
     st: [[-0.86, 0.05, 0.02, 0.02, 0.02], [-0.80, 0.05, 0.17, 0.13, 0.13], [-0.66, 0.04, 0.31, 0.24, 0.26], [-0.44, 0.02, 0.44, 0.36, 0.41], [-0.18, 0, 0.53, 0.45, 0.52],
       [0.08, 0, 0.56, 0.49, 0.56], [0.32, 0.02, 0.53, 0.50, 0.55], [0.52, 0.07, 0.42, 0.43, 0.47], [0.68, 0.15, 0.29, 0.30, 0.34], [0.80, 0.22, 0.19, 0.20, 0.22], [0.88, 0.29, 0.10, 0.12, 0.11], [0.92, 0.32, 0.02, 0.02, 0.02]],
-    anchor: [0, 0.47, 0.74], head: [0.405, 0.39, 0.42], neck0: 0.4, eye: { az: 66 * RAD, el: 7 * RAD, r: 0.07, out: 0.915 }, view: 60 * RAD,
-    bill: { len: 0.21, w: 0.082, hu: 0.074, hl: 0.052, y: -0.05, droop: 0.02 },
+    anchor: [0, 0.47, 0.74], head: [0.405, 0.39, 0.42], neck0: 0.4, eye: { az: 80 * RAD, el: 9 * RAD, r: 0.058, out: 0.93 }, view: 60 * RAD,   /* eyes on the sides of the head and a fine short awl of a bill: a tit, not a toy (anatomy from memory) */
+    bill: { len: 0.25, w: 0.046, hu: 0.05, hl: 0.038, y: -0.05, droop: 0.018 },
     hip: [0.21, -0.34, -0.1], heel: [0.21, 0.3, -0.13], footX: 0.2, legR: 0.029, toe: 0.27, trouser: 0.085,
     tail: { root: [0, 0.06, -0.70], len: 1.25, w: 0.2, n: [5, 8, 10], cock: 8 * RAD, fan: 0.2 },
     wing: { sh: [0.41, 0.2, 0.36], droop: 0.04, tip: -1.14 },
@@ -158,11 +161,13 @@ function titBody(z, tv, n) {
   var vent = ss(-0.3, -0.7, z) * (1 - dorsal) * 0.55;
   return layer(base, base.id, [[1, vent, lerp3(F(7), F(1), 0.6)], [5, wingZone * (1 - dorsal) * 0.0, F(5)], [8, line, F(8)], [3, napeBlue, F(3)], [2, collar, F(2)]]);
 }
+/* the Blue Tit's eye line, in the head's own angles (degrees): its middle and its half width at an azimuth. The eye sits inside it. */
+var TIT_LINE = { e0: function (az) { return 7.5 - 5 * ss(84, 140, az); }, half: function (az) { return 4.4 + 3.2 * bump(58, 76, 86, 104, az) + 4.5 * ss(78, 125, az); } };
 function titHead(d, n) {
   var F = function (i) { return fm(1, i); }, az = Math.atan2(Math.abs(d[0]), d[2]) / RAD, el = Math.asin(clamp(d[1], -1, 1)) / RAD;
   var cax = nrm([0, 0.9, -0.12]), cang = Math.acos(clamp(d[1] * cax[1] + d[2] * cax[2], -1, 1)) / RAD;
   var crown = ss(3, -3, cang - 47 + n * 3);
-  var e0 = 7 - 5 * ss(70, 140, az), half = 4.2 + 4.5 * ss(60, 125, az);                      // the eye line: thin at the lores, broader behind the eye
+  var e0 = TIT_LINE.e0(az), half = TIT_LINE.half(az);                      // the eye line: thin at the lores, broader behind the eye
   var stripe = ss(half + 2.5, half - 1.5, Math.abs(el - e0)) * ss(6, 16, az);
   var napeDark = ss(118, 134, az) * ss(34, 22, el);                                           // behind the cheek the collar climbs to meet the line
   var under = ss(-44, -54, el + 6 * ss(60, 130, az));                                         // the collar under the cheeks
@@ -339,6 +344,67 @@ function build(side, tier) {
   return out;
 }
 
+/* ===================================================== the open wings (addendum 5) ===================================================== */
+/* Displayed beats a second, half span from the shoulder in board units, and the Blue Tit's flap and bound, the Robin's flap and glide, in ms.
+   All from memory of the living birds, none checked: small passerines beat near 20 a second, and the picture is slowed so the stroke can be seen. */
+var FLIGHT = { hz: [11, 13], span: [3.3, 2.8], tit: { flap: 300, bound: 200 }, robin: { flap: 550, bound: 120 } };
+var WJ = { armL: 0, handL: 1, armR: 2, handR: 3 };
+var STROKE = { takeoff: [62, -38, 35], climb: [62, -38, 18], cruise: [40, -25, 6], brake: [70, -10, 40], bound: [40, -25, 4] };   /* top and bottom of the arm's swing, and the body's pitch, in degrees */
+/* One wingbeat, pure: the same arguments give the same answer. o: { mode: 'takeoff' | 'climb' | 'cruise' | 'brake' | 'bound', k: 0..1 how far into the mode }.
+   The downstroke takes 55 per cent of the cycle. The hand follows the arm 0.09 of a cycle late, and on the upstroke folds back and turns edge-on,
+   so the wing is broad going down and narrow coming up: that one asymmetry is what reads as flying. */
+function wingbeat(side, tMs, o) {
+  o = o || {}; var mode = STROKE[o.mode] ? o.mode : 'cruise', k = o.k === undefined ? 1 : clamp(o.k, 0, 1), hz = FLIGHT.hz[side ? 1 : 0] * (mode === 'takeoff' ? 1.3 : 1);
+  var p = (tMs * hz / 1000) % 1; if (p < 0) p += 1;
+  function fl(q) { q = q - Math.floor(q); return q < 0.55 ? Math.cos(PI * q / 0.55) : -Math.cos(PI * (q - 0.55) / 0.45); }
+  var S = STROKE[mode], Cr = STROKE.cruise, kb = mode === 'bound' ? 0 : k, top = mix(Cr[0], S[0], kb) * RAD, bot = mix(Cr[1], S[1], kb) * RAD, f = fl(p), fh = fl(p - 0.09);
+  var arm = mix(bot, top, (f + 1) / 2), hand = mix(bot, top, (fh + 1) / 2) * 1.12, up = p >= 0.55 ? Math.sin(PI * (p - 0.55) / 0.45) : 0;
+  var sweep = 55 * RAD * up * (mode === 'cruise' || mode === 'bound' ? 0.85 : 1), heave = 0.12 * Math.sin(2 * PI * (p - 0.25)), pitch = mix(Cr[2], S[2], k) * RAD, fold = 0;
+  if (mode === 'bound') {   /* the Blue Tit shuts its wings and is a dart; the Robin holds its own half open and glides */
+    fold = k * (side ? 1 : 0.5); arm = mix(arm, (side ? -6 : 9) * RAD, k); hand = mix(hand, (side ? -6 : 5) * RAD, k); sweep = mix(sweep, 0, k); heave *= 1 - k; f = mix(f, 0.15, k); }
+  return { arm: arm, hand: hand, sweep: sweep, fold: fold, flap: f, down: p < 0.55, heave: heave, pitch: pitch };
+}
+/* where the shoulder is in the body's own frame, and the wrist and the end of the hand measured from it */
+function wingGeom(side) { var sp = SP[side], S = FLIGHT.span[side], W = sp.wing; return { S: S, sh: [W.sh[0] * 0.62, W.sh[1] + 0.07, W.sh[2] + 0.04], wr: [0.42 * S, 0, 0.10 * S], he: [0.66 * S, 0, 0.03 * S] }; }
+function wingOpen(P) { return P.fly ? clamp(P.fly, 0, 1) * (1 - ss(0.72, 0.97, P.fold || 0)) : 0; }
+/* Each half wing is a fan of quills in the hand of the folded wing: primaries on the hand, secondaries on the arm, coverts over their roots.
+   A short rounded wing, as both birds have. Ten and eight on Full, six and five on Standard, four and three on Lite. */
+function buildWings(side, tier) {
+  tier = clamp(tier | 0, 0, 2); var sp = SP[side], L = LOD[tier], Bb = bindBody(sp), G = wingGeom(side), S = G.S, Q = new Builder(), up = nrm(mD(Bb, [0, 1, 0])), kx;
+  var fl = fm(side, side === 0 ? 10 : 12), wingC = fm(side, side === 0 ? 0 : 5), bar = fm(side, 6), cov = side === 0 ? mul(wingC, 0.96) : wingC, nP = [4, 6, 10][tier], nS = [3, 5, 8][tier];
+  function feather(joint, rx, rz, ang, len, width, y, cols, segs) {   /* a quill from a root (measured from the shoulder, x outward, z toward the head), at an angle outward from straight back */
+    var m = (segs || L.quill) + 1, f = Q.pos.length / 3, q, dx = Math.sin(ang), dz = -Math.cos(ang);
+    for (q = 0; q < m; q++) { var t = q / (m - 1), bend = 0.07 * len * t * t, px = rx + dx * len * t - dz * bend * 0.5, pz = rz + dz * len * t - Math.abs(dx) * bend, py = y - 0.045 * len * t * t, w2 = width / 2, cc = typeof cols === 'function' ? cols(t) : cols;
+      var c0 = [G.sh[0] + px, G.sh[1] + py, G.sh[2] + pz], ax = -dz, az = dx;
+      Q.v(mP(Bb, [(c0[0] - ax * w2) * kx, c0[1], c0[2] - az * w2]), up, [0, t], cc, [0, 0, t, 0], [joint], [1]);
+      Q.v(mP(Bb, [(c0[0] + ax * w2) * kx, c0[1], c0[2] + az * w2]), up, [1, t], cc, [0, 0, t, 1], [joint], [1]); }
+    for (q = 0; q < m - 1; q++) { var a = f + q * 2; if (kx < 0) { Q.tri(a, a + 2, a + 1); Q.tri(a + 1, a + 2, a + 3); } else { Q.tri(a, a + 1, a + 2); Q.tri(a + 1, a + 3, a + 2); } }
+  }
+  for (kx = 1; kx >= -1; kx -= 2) {
+    var ja = kx > 0 ? WJ.armL : WJ.armR, jh = kx > 0 ? WJ.handL : WJ.handR, i, u;
+    for (i = 0; i < nP; i++) { u = nP > 1 ? i / (nP - 1) : 0.5;   /* primaries: they fan from straight back to nearly along the wing, and the longest are the seventh and eighth */
+      (function (uu) { feather(jh, mix(G.wr[0], G.he[0], uu), mix(G.wr[2], G.he[2], uu) - 0.02 * S, mix(9, 66, Math.pow(uu, 0.9)) * RAD, S * mix(0.43, 0.5, ss(0, 0.6, uu)) * (1 - 0.2 * ss(0.72, 1, uu)), S * 0.68 / nP * 1.75, -0.012 + 0.003 * i,
+        function (t) { return side === 0 ? lerp3(mul(fl, 1.04), mul(fl, 0.78), t) : lerp3(lerp3(fl, wingC, 0.7 - 0.3 * uu), mul(fl, 0.82), t); }); })(u); }
+    for (i = 0; i < nS; i++) { u = nS > 1 ? i / (nS - 1) : 0.5;   /* secondaries: the broad inner panel */
+      (function (uu) { feather(ja, mix(0.04 * S, G.wr[0] - 0.01 * S, uu), mix(-0.03 * S, G.wr[2] - 0.03 * S, uu), mix(-5, 8, uu) * RAD, S * mix(0.38, 0.44, uu), S * 0.42 / nS * 1.85, -0.006 + 0.003 * i,
+        function (t) { return side === 0 ? lerp3(cov, mul(fl, 0.86), t * 0.8) : lerp3(lerp3(fl, wingC, 0.85), mul(fl, 0.9), t * 0.9); }); })(u); }
+    if (tier > 0) {
+      var nG = nS + 1, nC = Math.max(3, nP >> 1), nL = tier === 2 ? 6 : 5, nH = tier === 2 ? 4 : 3;
+      for (i = 0; i < nG; i++) { u = i / (nG - 1);   /* greater coverts: their tips are the wing bar */
+        feather(ja, mix(0.03 * S, G.wr[0], u), mix(0.015 * S, G.wr[2] + 0.005 * S, u), mix(-4, 6, u) * RAD, S * 0.2, S * 0.44 / nG * 1.9, 0.014 + 0.002 * i, function (t) { return lerp3(cov, bar, ss(side === 0 ? 0.8 : 0.66, side === 0 ? 1.0 : 0.86, t) * (side === 0 ? 0.5 : 1)); }, 1 + (tier > 1 ? 1 : 0)); }
+      for (i = 0; i < nC; i++) { u = i / (nC - 1);   /* primary coverts */
+        feather(jh, mix(G.wr[0] + 0.01 * S, G.he[0], u), mix(G.wr[2], G.he[2], u) + 0.005 * S, mix(8, 52, u) * RAD, S * 0.17, S * 0.3 / nC * 1.9, 0.012 + 0.002 * i, mul(side === 0 ? cov : lerp3(wingC, fl, 0.45), 0.94), 1 + (tier > 1 ? 1 : 0)); }
+      for (i = 0; i < nL; i++) { u = i / (nL - 1);   /* the small coverts along the arm, the colour of the back */
+        feather(ja, mix(0.02 * S, G.wr[0] + 0.01 * S, u), mix(0.06 * S, G.wr[2] + 0.045 * S, u), mix(-6, 4, u) * RAD, S * 0.15, S * 0.46 / nL * 1.8, 0.026 + 0.002 * i, side === 0 ? cov : lerp3(wingC, fm(1, 4), 0.25 * (1 - u)), 1); }
+      for (i = 0; i < nH; i++) { u = i / (nH - 1);
+        feather(jh, mix(G.wr[0] + 0.02 * S, G.he[0] + 0.02 * S, u), mix(G.wr[2] + 0.04 * S, G.he[2] + 0.03 * S, u), mix(10, 50, u) * RAD, S * 0.13, S * 0.3 / nH * 1.7, 0.024 + 0.002 * i, side === 0 ? cov : wingC, 1); }
+    } else {   /* Lite: one strip along the arm and one along the hand, over the roots */
+      feather(ja, 0.02 * S, 0.035 * S, 76 * RAD, S * 0.42, S * 0.17, 0.02, cov, 2); feather(jh, G.wr[0] - 0.01 * S, G.wr[2] + 0.03 * S, 100 * RAD, S * 0.27, S * 0.15, 0.022, cov, 2);
+    }
+  }
+  var spec = Q.spec(); spec.triangles = spec.idx.length / 3; spec.joints4 = 4; return spec;
+}
+
 /* ===================================================== the rig ===================================================== */
 function kin(sp, P) {   // where the body is, and where the head would sit with a neutral neck (root frame)
   var lean = P.lean || 0, cr = P.crouch || 0, pitch = sp.stance - lean * (sp.stance + 8 * RAD);
@@ -352,6 +418,7 @@ function billTipLocal(sp) { return [0, sp.bill.y - sp.bill.droop, sp.head[2] * 0
 function instM(P) {   // the bird's own frame in the world
   var m = mC(mT(P.root[0], P.root[1] + (P.hop || 0), P.root[2]), mRY(P.yaw || 0));
   if (P.flip) m = mC(m, mT(0, -PERCH_R, 0), mRX(P.flip * PI), mT(0, PERCH_R, 0));
+  if (P.pitch || P.roll) { var cy = P.cy || 1; m = mC(m, mT(0, cy, 0), mRX(-(P.pitch || 0)), mRZ(P.roll || 0), mT(0, -cy, 0)); }   /* in flight: pitch about its side axis, roll about its length, through the middle of the body */
   return m;
 }
 /* aim the head. eye = +1 or -1: that eye's line of sight goes to the point. eye = 0: the bill does. All in the root frame. */
@@ -375,23 +442,32 @@ function skin(side, P) {
   M[J.body] = Sb;
   M[J.neck] = mC(mT(hc[0] - k.headNom[0], hc[1] - k.headNom[1], hc[2] - k.headNom[2]), mT(k.headNom[0], k.headNom[1], k.headNom[2]), mRY((P.headYaw || 0) * 0.3), mT(-k.headNom[0], -k.headNom[1], -k.headNom[2]), Sb);
   M[J.head] = Sh;
-  var T = sp.tail; M[J.tail] = inBody(mC(mT(T.root[0], T.root[1], T.root[2]), mRX(T.cock + (P.tail || 0) * 0.7), mS(1 + 0.5 * Math.abs(P.tail || 0) * 0, 1, 1), mT(-T.root[0], -T.root[1], -T.root[2])));
+  var T = sp.tail; M[J.tail] = inBody(mC(mT(T.root[0], T.root[1], T.root[2]), mRX(T.cock * (1 - 0.8 * (P.fly || 0)) + (P.tail || 0) * 0.7), mS(1 + 1.6 * (P.tailFan || 0), 1, 1), mT(-T.root[0], -T.root[1], -T.root[2])));
   var cr = P.crest || 0; M[J.crest] = inHead(mC(mT(0, 0.1 * cr * sp.head[1] / 0.39, -0.07 * cr), mT(0, sp.head[1] * 0.5, 0), mS(1 + 0.05 * cr, 1 + 0.8 * cr, 1 + 0.2 * cr), mT(0, -sp.head[1] * 0.5, 0)));
   var gz = sp.head[2] * 0.83 - 0.02; M[J.bill] = inHead(mC(mT(0, sp.bill.y, gz), mRX((P.bill || 0) * 14 * RAD), mT(0, -sp.bill.y, -gz)));
   var w = P.wing || 0, W = sp.wing, wl = P.wingL === undefined ? w : P.wingL, wr = P.wingR === undefined ? w : P.wingR;
-  M[J.wingL] = inBody(mC(mT(W.sh[0] * 0.6, W.sh[1], W.sh[2]), mRZ(wl * 1.25), mRY(-wl * 0.35), mS(1, 1 + 0.25 * wl, 1), mT(-W.sh[0] * 0.6, -W.sh[1], -W.sh[2])));
-  M[J.wingR] = inBody(mC(mT(-W.sh[0] * 0.6, W.sh[1], W.sh[2]), mRZ(-wr * 1.25), mRY(wr * 0.35), mS(1, 1 + 0.25 * wr, 1), mT(W.sh[0] * 0.6, -W.sh[1], -W.sh[2])));
+  var open = wingOpen(P), fq = open > 0 ? Math.max(0.001, 1 - ss(0, 0.35, open)) : 1;   /* the folded quills give way to the open wing */
+  M[J.wingL] = inBody(mC(mT(W.sh[0] * 0.6, W.sh[1], W.sh[2]), mRZ(wl * 1.25), mRY(-wl * 0.35), mS(fq, (1 + 0.25 * wl) * fq, fq), mT(-W.sh[0] * 0.6, -W.sh[1], -W.sh[2])));
+  M[J.wingR] = inBody(mC(mT(-W.sh[0] * 0.6, W.sh[1], W.sh[2]), mRZ(-wr * 1.25), mRY(wr * 0.35), mS(fq, (1 + 0.25 * wr) * fq, fq), mT(W.sh[0] * 0.6, -W.sh[1], -W.sh[2])));
   var g = P.ground ? 1 : 0, f = P.foot || null, pts = {};
   for (var s = 0; s < 2; s++) { var fx = sp.footX * (s === 0 ? 1 : -1), at = [fx, 0, 0], yawF = 0;
     if (f && f.which === s) at = lerp3(at, f.at, f.k);
+    if (P.tuck) at = lerp3(at, [fx * 0.55, sp.H * 0.56, -0.62 * sp.H], clamp(P.tuck, 0, 1));   /* in the air the feet are drawn up under the tail */
     var here = mT(at[0] - fx, at[1], at[2]), gone = mC(mT(at[0], at[1] + 0.05, at[2] + 0.02), mS(0.001, 0.001, 0.001), mT(-fx, -0.05, -0.02));
     var curl = f && f.which === s && f.k > 0.5 ? 1 : 0;
     M[s === 0 ? J.footL : J.footR] = g || curl ? gone : here; M[s === 0 ? J.flatL : J.flatR] = g || curl ? here : gone; pts[s === 0 ? 'footL' : 'footR'] = at; yawF = 0; }
   for (var j = 0; j < 12; j++) { var m = M[j]; for (var r = 0; r < 3; r++) { out[j * 12 + r * 4] = m[r]; out[j * 12 + r * 4 + 1] = m[4 + r]; out[j * 12 + r * 4 + 2] = m[8 + r]; out[j * 12 + r * 4 + 3] = m[12 + r]; } }
-  var Mi = instM(P);
+  var Mi = instM(P), wj = null;
+  if (open > 0) {   /* the open wings: each joint is the body's matrix times the wing's own pose */
+    var Gw = wingGeom(side), fo = clamp(P.fold || 0, 0, 1), arm = P.arm || 0, hrel = (P.hand === undefined ? arm : P.hand) - arm, sw = P.sweep || 0, q2; wj = new Float32Array(144);
+    for (q2 = 0; q2 < 2; q2++) { var kx = q2 === 0 ? 1 : -1, shx = Gw.sh[0] * kx, wrx = shx + Gw.wr[0] * kx, wrz = Gw.sh[2] + Gw.wr[2];
+      var La = mC(mT(shx, Gw.sh[1], Gw.sh[2]), mRZ(kx * arm), mRY(kx * (fo * 1.05 + sw * 0.22)), mS(open, open, open), mT(-shx, -Gw.sh[1], -Gw.sh[2]));
+      var Lh = mC(La, mT(wrx, Gw.sh[1], wrz), mRZ(kx * hrel), mRY(kx * (fo * 1.25 + sw)), mRX(-0.45 * sw), mT(-wrx, -Gw.sh[1], -wrz)), two = [inBody(La), inBody(Lh)];
+      for (var jj = 0; jj < 2; jj++) { var mm = two[jj], o4 = (q2 * 2 + jj) * 12; for (var r2 = 0; r2 < 3; r2++) { wj[o4 + r2 * 4] = mm[r2]; wj[o4 + r2 * 4 + 1] = mm[4 + r2]; wj[o4 + r2 * 4 + 2] = mm[8 + r2]; wj[o4 + r2 * 4 + 3] = mm[12 + r2]; } } }
+  }
   pts.head = hc; pts.billTip = mP(Ch, billTipLocal(sp)); pts.body = mP(k.Cb, [0, 0, 0]); pts.tailTip = mP(M[J.tail], mP(Bb, [T.root[0], T.root[1], T.root[2] - T.len]));
   var world = {}; for (var key in pts) world[key] = mP(Mi, pts[key]);
-  return { joints: out, M: Mi, head: Ch, local: pts, points: world };
+  return { joints: out, M: Mi, head: Ch, local: pts, points: world, wingJoints: wj, open: open, quillScale: fq };
 }
 
 /* ===================================================== behaviour ===================================================== */
@@ -644,6 +720,49 @@ function pose(side, state, aux, now, mem) {
   m.t = now;
   return P;
 }
+/* ---- Act 2: a bird placed by the director (frame.aux.act.birds[side]). Root, heading, wings and voice come from there; the head is still aimed here. ---- */
+var ACT_EASE = 150;
+function actPose(side, B, state, aux, now, mem) {
+  mem = mem || {}; if (!mem.b) mem.b = [freshB(), freshB()];
+  var sp = SP[side], m = mem.b[side], reduce = !!mem.reduce, live = !reduce, seed = ((state && state.seed) | 0) || 1, fly = clamp(B.fly || 0, 0, 1), board = B.name === 'board';
+  var fresh = m.t < 0 || now < m.t || now - m.t > 1500, dt = fresh ? 0 : now - m.t, note = B.note || 0, sing = B.sing || 0;
+  var P = { name: B.name || 'fly', act: true, root: [B.root[0], B.root[1] + (B.heave || 0) * fly, B.root[2]], yaw: B.yaw || 0, pitch: B.pitch || 0, roll: B.roll || 0, cy: sp.H,
+    lean: board ? 0.62 : 0.9 * fly + 0.3 * (B.crouch || 0) * (1 - fly), headYaw: 0, headPitch: 0, headRoll: 0, gaze: [B.gaze[0], B.gaze[1], B.gaze[2]], crest: B.crest || 0, ruffle: B.ruffle || 0, sleek: 0.5 * fly,
+    tail: -0.1 * note - 0.5 * (B.crouch || 0) * (1 - fly) + 0.25 * (board ? 1 : 0), wing: fly < 0.5 ? 0.55 * Math.max(0, B.flap || 0) * (1 - 2 * fly) : 0, crouch: B.crouch || 0, blink: 0, bill: B.bill || 0, hop: 0, flip: B.flip || 0,
+    eye: B.eye || 0, stretch: 0.25 * sing * (side === 0 ? 1 : 0.4), neck: null, reach: null, foot: null, ground: board ? 1 : 0, idle: null, hidden: !!B.hidden, rollBias: 0,
+    fly: fly, fold: B.fold === undefined ? 0 : B.fold, arm: B.arm, hand: B.hand, sweep: B.sweep || 0, tailFan: B.tailFan || 0, tuck: B.tuck || 0 };
+  if (B.arm === undefined) { P.arm = 0.55 * (B.flap || 0); P.hand = P.arm; }   /* with only the two numbers, a plain beat */
+  if (B.swingK && mem.env && mem.env.spots && mem.env.spots.swing) P.root = lerp3(P.root, mem.env.spots.swing, clamp(B.swingK, 0, 1));
+  /* coming into the director's hands, 150 ms from wherever the bird was */
+  if (m.actOn !== true) { m.actOn = true; m.actT0 = fresh || !m.pose ? now - 1000 : now; m.actFrom = m.pose ? { root: m.pose.root.slice(), yaw: m.pose.yaw } : null; }
+  var ke = reduce || !m.actFrom ? 1 : clamp((now - m.actT0) / ACT_EASE, 0, 1);
+  if (ke < 1 && dist3(m.actFrom.root, P.root) < 6) { var e = ke * ke * (3 - 2 * ke), dy = P.yaw - m.actFrom.yaw; while (dy > PI) dy -= 2 * PI; while (dy < -PI) dy += 2 * PI; P.root = lerp3(m.actFrom.root, P.root, e); P.yaw = m.actFrom.yaw + dy * e; }
+  P.breath = live ? 0.011 * Math.sin(now / 1000 * sp.breath * 2 * PI + side) : 0;
+  P.blink = live ? blinkAt(side, seed, now) : 0;
+  /* the head: aimed from where the body puts it, with the quick step of a bird's head. A singer lifts it. */
+  var Mi = instM(P), iM = mInv(Mi), kk = kin(sp, P), hcR = add(kk.headNom, [0, P.stretch * 0.3 * sp.H / 1.5, 0]), want = aim(sp, hcR, mP(iM, P.gaze), P.eye, 0, undefined);
+  want.yaw = clamp(want.yaw, -2.0, 2.0); want.pitch = clamp(want.pitch + 0.21 * sing + (side === 1 ? 0.08 * note : 0), -1.2, 1.1); want.roll = clamp(want.roll, -0.8, 0.8);
+  if (fly > 0.5) { want.pitch += 0.12; want.yaw *= 0.8; }
+  if (fresh || reduce || !m.head) m.head = { from: want, to: want, t0: now - 1000 };
+  else { var hd = m.head, moved = Math.abs(want.yaw - hd.to.yaw) + Math.abs(want.pitch - hd.to.pitch) + Math.abs(want.roll - hd.to.roll);
+    if (moved > 0.02) { var cur = headNow(hd, now, sp.snap); m.head = { from: cur, to: want, t0: (fly > 0.3 || sing > 0.1 || moved < 0.12) ? now - sp.snap * 0.6 : now }; } }
+  var hn = headNow(m.head, now, sp.snap); P.headYaw = hn.yaw; P.headPitch = hn.pitch; P.headRoll = hn.roll;
+  m.pose = { root: P.root.slice(), rootT: P.root.slice(), yaw: P.yaw, gaze: P.gaze.slice() }; for (var name in EASE) m.pose[name] = P[name] || 0;
+  m.actLast = { fly: fly, fold: P.fold, arm: P.arm, hand: P.hand, sweep: P.sweep, pitch: P.pitch, roll: P.roll, tailFan: P.tailFan, tuck: P.tuck, t: now }; m.t = now;
+  return P;
+}
+function dist3(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); }
+/* the bird as the part should draw it now: the director's if there is one, else its own; and for 200 ms after the director lets go, the wings and the tilt die away */
+function poseNow(side, state, aux, now, mem) {
+  var act = aux && aux.act, B = act && act.birds ? act.birds[side] : null, m;
+  if (B) return actPose(side, B, state, aux, now, mem);
+  var P = pose(side, state, aux, now, mem); m = mem.b[side];
+  if (m.actOn) { m.actOn = false; m.actOff = now; }
+  if (m.actLast && m.actOff !== undefined && !mem.reduce) { var k = 1 - clamp((now - m.actOff) / 200, 0, 1), L = m.actLast;
+    if (k > 0 && now >= m.actOff) { P.fly = L.fly * k; P.fold = L.fold; P.arm = L.arm * k; P.hand = L.hand * k; P.sweep = L.sweep; P.pitch = L.pitch * k; P.roll = L.roll * k; P.cy = SP[side].H; P.tailFan = L.tailFan * k; P.tuck = L.tuck * k; } else m.actLast = null; }
+  return P;
+}
+function homeX(side, state) { return perchX(ownFrom(side, state || {})); }
 function headNow(h, now, snap) { var u = clamp((now - h.t0) / snap, 0, 1), e = 1 - (1 - u) * (1 - u) * (1 - u); return { yaw: mix(h.from.yaw, h.to.yaw, e), pitch: mix(h.from.pitch, h.to.pitch, e), roll: mix(h.from.roll, h.to.roll, e) }; }
 
 /* ===================================================== the part ===================================================== */
@@ -653,6 +772,7 @@ function boxOf(side, P, sk) {
   if (!sk) sk = skin(side, P);
   var sp = SP[side], w = sk.points, pad = { head: sp.head[2] + 0.06, body: sp.st[5][3] + 0.1, tailTip: 0.12, billTip: 0.03, footL: 0.3, footR: 0.3 }, mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9], k, a;
   for (k in pad) for (a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], w[k][a] - pad[k]); mx[a] = Math.max(mx[a], w[k][a] + pad[k]); }
+  if (sk.open > 0.02) { var sw = FLIGHT.span[side] * sk.open * 0.8; for (a = 0; a < 3; a++) { mn[a] = Math.min(mn[a], w.body[a] - sw); mx[a] = Math.max(mx[a], w.body[a] + sw); } }   /* the open wings */
   return { min: mn, max: mx };
 }
 var part = {
@@ -668,6 +788,9 @@ var part = {
       o.quill = ctx.drawable({ mesh: ctx.mesh(b.feathers), material: ctx.material('quill', { base: [1, 1, 1], edge: sp.edge, twoSided: true }), shadow: tier > 0, outline: false, joints: 12, xray: 'keep' });
       o.hard = ctx.drawable({ mesh: ctx.mesh(b.hard), material: ctx.material('wash', { base: [1, 1, 1], noise: 3 }), shadow: false, outline: false, joints: 12, xray: 'keep' });
       if (!eyeMesh) { eyeMesh = ctx.mesh(b.eye); lidMesh = ctx.mesh(b.lid); }
+      var wsp = buildWings(s, tier), wm = ctx.mesh(wsp); o.wingTris = wsp.triangles;
+      o.wings = ctx.drawable({ mesh: wm, material: ctx.material('quill', { base: [1, 1, 1], edge: sp.edge, twoSided: true }), shadow: tier > 0, outline: false, joints: 4, xray: 'keep' }); o.wings.visible = false;
+      if (tier > 1) { o.smear = ctx.drawable({ mesh: wm, material: ctx.material('flat', { twoSided: true }), layer: 'clear', joints: 4, xray: 'keep' }); o.smear.visible = false; }   /* Full: one faint copy a quarter stroke behind, a painted smear */
       G.birds.push(o);
     }
     G.eyes = ctx.drawable({ mesh: eyeMesh, material: ctx.material('eye', { base: [0.07, 0.055, 0.05] }), instances: 4, xray: 'keep' });
@@ -676,12 +799,17 @@ var part = {
   },
   update: function (frame) {
     if (!G) return false;
-    var s, e, moving = false, st = frame.state, lids = 0, K = G.ctx.K;
-    if (frame.jumped) mem.b = [freshB(), freshB()];
+    var s, e, moving = false, st = frame.state, lids = 0, K = G.ctx.K, act = frame.aux && frame.aux.act;
+    if (frame.jumped && !(act && act.birds)) mem.b = [freshB(), freshB()];
     mem.env = frame.env; mem.cursor = frame.cursor; mem.reduce = frame.reduce; mem.paused = frame.paused; idleNow = '';
     for (s = 0; s < 2; s++) {
-      var P = pose(s, st, frame.aux || {}, frame.now, mem), sk = skin(s, P), o = G.birds[s], sp = SP[s], vis = !P.hidden;
+      var P = poseNow(s, st, frame.aux || {}, frame.now, mem), sk = skin(s, P), o = G.birds[s], sp = SP[s], vis = !P.hidden;
       o.body.visible = o.quill.visible = o.hard.visible = vis;
+      o.wings.visible = vis && sk.open > 0.02 && !!sk.wingJoints; if (o.wings.visible) { o.wings.setJoints(sk.wingJoints); o.wings.setMatrix(0, sk.M); }
+      if (o.smear) { var mb = mem.b[s], dfl = mb.flapLast === undefined || !P.fly ? 0 : Math.abs((P.arm || 0) - mb.flapLast) / Math.max(1, frame.dt || 16) * 16; mb.flapLast = P.arm || 0;
+        o.smear.visible = o.wings.visible && dfl > 0.12 && !frame.reduce && !!mb.wjLast;
+        if (o.smear.visible) { o.smear.setJoints(mb.wjLast); o.smear.setMatrix(0, sk.M); var fc = fm(s, s === 0 ? 10 : 5); o.smear.setTint(0, [fc[0], fc[1], fc[2], 0.16 * clamp(dfl / 0.3, 0, 1)]); }
+        mb.wjLast = sk.wingJoints ? (mb.wjLast && mb.wjLast !== sk.wingJoints ? (mb.wjLast.set(sk.wingJoints), mb.wjLast) : new Float32Array(sk.wingJoints)) : null; }
       o.body.setJoints(sk.joints); o.quill.setJoints(sk.joints); o.hard.setJoints(sk.joints);
       o.body.setMatrix(0, sk.M); o.quill.setMatrix(0, sk.M); o.hard.setMatrix(0, sk.M);
       o.body.setUniform('uRuffle', -0.5 + 1.0 * P.ruffle - 0.2 * P.sleek);
@@ -691,12 +819,13 @@ var part = {
         var bl = P.blink || 0;
         G.lids.setMatrix(s * 2 + e, mC(MH, mT(pl[0], pl[1], pl[2]), mRY(sg > 0 ? Math.atan2(-el[2], el[0]) : Math.atan2(-el[2], el[0])), mRY(-sg * (1 - bl) * 1.9), mS(bl > 0.01 && vis ? er : 0.0001, bl > 0.01 && vis ? er : 0.0001, bl > 0.01 && vis ? er : 0.0001)));
         G.lids.setTint(s * 2 + e, hex(sp.lid).concat(1)); if (bl > 0.01) lids++; }
-      lastDbg[s] = { gaze: P.gaze.slice(), pose: P.name, ruffle: P.ruffle, sleek: P.sleek, crest: P.crest, bill: P.bill, root: P.root.slice(), hop: P.hop, flip: P.flip, eye: P.eye, lean: P.lean, idle: P.idle, billTip: sk.points.billTip, head: sk.points.head, blink: P.blink };
+      lastDbg[s] = { gaze: P.gaze.slice(), pose: P.name, ruffle: P.ruffle, sleek: P.sleek, crest: P.crest, bill: P.bill, root: P.root.slice(), hop: P.hop, flip: P.flip, eye: P.eye, lean: P.lean, idle: P.idle, billTip: sk.points.billTip, head: sk.points.head, blink: P.blink,
+        act: !!P.act, fly: P.fly || 0, fold: P.fold || 0, open: sk.open, quillScale: sk.quillScale, wings: o.wings.visible, yaw: P.yaw, pitch: P.pitch || 0, roll: P.roll || 0 };
       if (P.idle) idleNow = KEYS[s] + ':' + P.idle;
       var bx = boxOf(s, P, sk); lastBox[s] = bx; if (pickCtx) pickCtx.pickBox(KEYS[s], bx.min, bx.max);
     }
     G.lids.visible = lids > 0;
-    moving = !frame.reduce && !frame.paused;
+    moving = (!frame.reduce && !frame.paused) || !!(act && act.moving);
     return moving;
   },
   flat: function (c, frame, map) {
@@ -730,10 +859,11 @@ var part = {
     }
   },
   box: function (id) { var s = KEYS.indexOf(id); if (s < 0) return null; return lastBox[s] || boxOf(s, null, null); },
-  dbg: function () { return { birds: [lastDbg[0] || {}, lastDbg[1] || {}], triangles: triCount, idle: idleNow, tier: G ? G.tier : -1 }; }
+  dbg: function () { return { birds: [lastDbg[0] || {}, lastDbg[1] || {}], triangles: triCount, idle: idleNow, tier: G ? G.tier : -1, wingTriangles: G ? [G.birds[0].wingTris, G.birds[1].wingTris] : [0, 0] }; }
 };
 
-var BBBirds = { part: part, build: build, pose: pose, skin: skin, target: target, FIELD_MARKS: FIELD_MARKS, SPECIES: SP, idleAct: idleAct, _g: function () { return G; } };
+var BBBirds = { part: part, build: build, pose: pose, skin: skin, target: target, FIELD_MARKS: FIELD_MARKS, SPECIES: SP, idleAct: idleAct, _g: function () { return G; },
+  FLIGHT: FLIGHT, wingbeat: wingbeat, buildWings: buildWings, wingGeom: wingGeom, actPose: actPose, poseNow: poseNow, homeX: homeX, TIT_LINE: TIT_LINE, WING_JOINTS: WJ };
 if (typeof window !== 'undefined') { window.BBBirds = BBBirds; if (window.BBScene && window.BBScene.register) window.BBScene.register(part); }
 if (typeof module !== 'undefined' && module.exports) module.exports = BBBirds;
 })();
