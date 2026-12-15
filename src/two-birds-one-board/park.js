@@ -46,8 +46,8 @@ var PROF_MAN = [[0.2, 0], [0.2, 0.06, 1], [0.13, 0.16], [0.075, 0.62], [0.14, 0.
 var PROF_ROOK = [[0.26, 0], [0.26, 0.08, 1], [0.17, 0.2], [0.15, 0.72], [0.22, 0.78], [0.22, 1, 1], [0, 1]];
 var PROF_TABLE = [[7.5, 0], [7.5, 0.7, 1], [2.4, 2.2], [1.9, 21.5], [3.6, 23.2], [15, 23.8, 1], [15, 25, 1], [0, 25]];
 function profOf(t) { return t === 'P' ? PROF_PAWN : t === 'R' ? PROF_ROOK : PROF_MAN; }
-var SHOULDER = [159.4, 34.6, 23.6], ARM1 = 9.6, ARM2 = 10.4;   /* long enough that the elbow always hangs: a bent arm, not a plank */
-var HAND = { rest: [159.4, 26.4, 31.2], knight: [KNIGHT[0] - 0.4, TOP + 6.3, KNIGHT[2] - 0.6], pawn: [PAWN_FROM[0] - 0.5, TOP + 2.7, PAWN_FROM[2] - 0.5], button: [CLOCK[0] + 0.4, TOP + 4.5, CLOCK[2] - 1.2] };
+var SHOULDER = [159.4, 34.6, 23.6], ARM1 = 10.6, ARM2 = 10.6;   /* long enough that the elbow always hangs: a bent arm, not a plank */
+var HAND = { rest: [159.4, 26.4, 31.2], knight: [KNIGHT[0] - 0.4, TOP + 3.9, KNIGHT[2] - 0.6], pawn: [PAWN_FROM[0] - 0.5, TOP + 2.7, PAWN_FROM[2] - 0.5], button: [CLOCK[0] + 0.4, TOP + 4.5, CLOCK[2] - 1.2] };
 
 var SPOTS = { perch: [W([0, TWIG_Y + 0.2, 1.5]), W([0, TWIG_Y + 0.2, -1.5])], perchYaw: [PI / 2 + 0.6, PI / 2 - 0.6],
   table: W([TABLE[0], TOP, TABLE[2]]), clock: W(CLOCK), knight: W(KNIGHT), pawn: W(PAWN_FROM), cage: [0, 8, 0] };
@@ -90,8 +90,8 @@ function arm(t) {
   L = Math.min(L, ARM1 + ARM2 - 0.05); H = add(SHOULDER, scl(n, L));
   var a = (ARM1 * ARM1 - ARM2 * ARM2 + L * L) / (2 * L), hh = Math.sqrt(Math.max(0, ARM1 * ARM1 - a * a));
   var dn = nrm(sub([0, -1, 0], scl(n, -n[1])));
-  var E = add(add(SHOULDER, scl(n, a)), scl(dn, hh)), f = nrm(sub(H, E)), dr = nrm(add(f, [0, -0.75, 0]));   /* the hand droops from the wrist: a rounded mitt, no fingers */
-  return [SHOULDER, E, H, add(H, scl(dr, 1.9))];
+  var E = add(add(SHOULDER, scl(n, a)), scl(dn, hh)), f = nrm(sub(H, E)), dr = nrm(add(f, [0, -0.5, 0]));   /* the hand carries on from the wrist, flat and a little wider than the forearm: a mitten held palm down, no fingers */
+  return [SHOULDER, E, H, add(H, scl(dr, 2.4))];
 }
 
 /* ===================================================== outlines ===================================================== */
@@ -347,8 +347,8 @@ function update(frame) {
   var d = g.d, t = act.mode === 'park' || act.mode === undefined ? +act.t || 0 : 1e9, h = humans(t), a = arm(t), now = (frame.now || 0) / 1000, i;
   d.movers.setMatrix(0, trsM(lerp3(PAWN_FROM, PAWN_TO, h.pawn), HIGH.P, HIGH.P, TM));
   d.movers.setMatrix(1, trsM([CLOCK[0], TOP + 3 - 0.3 * h.press, CLOCK[2] - 1.2], 1.5, 0.7, TM));
-  d.arm.setMatrix(0, boneM(a[0], a[1], 2.9, MA)); d.arm.setMatrix(1, boneM(a[1], a[2], 1.9, MA)); d.arm.setMatrix(2, boneM(a[2], a[3], 1.7, MA));
-  if (d.armGold) d.armGold.setMatrix(0, boneM(a[1], a[2], 1.9, MA));
+  d.arm.setMatrix(0, boneM(a[0], a[1], 2.9, MA)); d.arm.setMatrix(1, boneM(a[1], a[2], 1.7, MA)); d.arm.setMatrix(2, boneM(a[2], a[3], 2.5, MA));
+  if (d.armGold) d.armGold.setMatrix(0, boneM(a[1], a[2], 1.7, MA));
   var still = frame.reduce;
   for (i = 0; i < g.L.length; i++) { var l = g.L[i], fall = still ? l.ph : (l.ph + now * l.v) % 90, y = 104 - fall, ph = now * l.f + l.ph, ang = still ? l.ph : ph * 1.7 * l.sp + Math.sin(ph * 2.1), c = Math.cos(ang), s = Math.sin(ang), k = l.s * (0.55 + 0.45 * Math.cos(ph * 1.3 + i));
     /* a leaf lies across the view and turns in its own plane; its width breathes as it rolls */
@@ -487,7 +487,7 @@ function plate(c, w, h, i, o) {
   add(CLOCK[0], function () { var z = CLOCK[2], x = CLOCK[0] - 1.1; fill(X(x, [[z - 2.5, TOP], [z + 2.5, TOP], [z + 2.5, TOP + 3], [z - 2.5, TOP + 3]]), mix3(C.ink, C.rust, 0.25), 1, 1);
     for (var s = -1; s <= 1; s += 2) { fill(X(x - 0.1, arc(z + s * 1.22, TOP + 1.65, 0.98, 0, 360, 14)), mix3(C.gold, C.cream, 0.3), 1); fill(X(CLOCK[0], [[z + s * 1.2 - 0.45, TOP + 3], [z + s * 1.2 + 0.45, TOP + 3], [z + s * 1.2 + 0.3, TOP + 3.7], [z + s * 1.2 - 0.3, TOP + 3.7]]), C.ink, 1); } });
   var am = arm(o.t === undefined ? (i === 1 ? 13000 : 0) : o.t);
-  add(SHOULDER[0], function () { for (var s = 0; s < 3; s++) { var m = boneM(am[s], am[s + 1], s === 2 ? 1.7 : s ? 1.9 : 2.9, MA), q = LIMB.map(function (e) { return [m[0] * e[0] + m[4] * e[1] + m[12] - O[0], m[1] * e[0] + m[5] * e[1] + m[13] - O[1], m[2] * e[0] + m[6] * e[1] + m[14] - O[2]]; }); fill(q, C.ink, 1); } });
+  add(SHOULDER[0], function () { for (var s = 0; s < 3; s++) { var m = boneM(am[s], am[s + 1], s === 2 ? 2.5 : s ? 1.7 : 2.9, MA), q = LIMB.map(function (e) { return [m[0] * e[0] + m[4] * e[1] + m[12] - O[0], m[1] * e[0] + m[5] * e[1] + m[13] - O[1], m[2] * e[0] + m[6] * e[1] + m[14] - O[2]]; }); fill(q, C.ink, 1); } });
   for (j = 0; j < 2; j++) (function (sd) { add(-0.2 - sd * 0.01, function () { var q = px(sub(SPOTS.perch[sd], O)); birdOn(c, q[0] + (sd ? -0.42 : 0.42) * q[2], q[1], q[2], sd, o.who === sd);   /* a little further apart than the perches, so that no bill touches a face */ }); })(j);
   var Q = rng(99), LC = [mix3(C.gold, C.cream, 0.15), mix3(C.gold, C.rust, 0.3), C.rust, mix3(C.gold, C.sage, 0.3)];
   for (j = 0; j < 16; j++) (function (lx, ly, lz, la, lc) { add(lx, function () { fill(X(lx, leaf(lz, ly, 1.3, la, 1.1)), lc, 1); }); })(24 + Q() * 96, 22 + Q() * 70, -70 + Q() * 150, Q() * 6.3, LC[j % 4]);

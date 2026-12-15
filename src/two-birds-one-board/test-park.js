@@ -37,7 +37,7 @@ const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = a => Math.h
   ok(h(0).reach === 0 && h(11000).reach === 0 && h(18100).reach === 0 && h(32000).reach === 0, '6 the arm is at rest before 11,500 and after the tap');
   let bad = 0; for (let t = 0; t <= 32600; t += 50) { const v = h(t); for (const k of ['reach', 'hover', 'pawn', 'press']) if (!(v[k] >= 0 && v[k] <= 1)) bad++; }
   ok(bad === 0, '6 every value stays in 0..1');
-  let armOK = true, reachMax = 0; for (let t = 0; t <= 32600; t += 20) { const a = P.arm(t), l1 = len(sub(a[1], a[0])), l2 = len(sub(a[2], a[1])); if (Math.abs(l1 - 9.6) > 0.02 || Math.abs(l2 - 10.4) > 0.02 || !a.every(p => p.every(isFinite))) armOK = false; reachMax = Math.max(reachMax, len(sub(a[2], a[0]))); }
+  let armOK = true, reachMax = 0; for (let t = 0; t <= 32600; t += 20) { const a = P.arm(t), l1 = len(sub(a[1], a[0])), l2 = len(sub(a[2], a[1])); if (Math.abs(l1 - 10.6) > 0.02 || Math.abs(l2 - 10.6) > 0.02 || !a.every(p => p.every(isFinite))) armOK = false; reachMax = Math.max(reachMax, len(sub(a[2], a[0]))); }
   ok(armOK, '6 the two bones of the arm keep their lengths over the whole prologue', 'longest reach ' + reachMax.toFixed(2));
   ok(reachMax < 0.9 * 20, '6 the arm is never a plank: at its longest reach the elbow is still bent (reach under nine tenths of the two bones)', reachMax.toFixed(2) + ' of 20');
   let handJump = 0; for (let t = 0; t < 32600; t += 16) handJump = Math.max(handJump, len(sub(P.hand(t + 16), P.hand(t))));
