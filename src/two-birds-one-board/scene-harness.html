@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene harness: Two Birds, One Board (not shipped)</title>
+<style>
+  html, body { margin: 0; background: #fffdf8; color: #14202a; font: 14px/1.4 Georgia, serif; }
+  #wrap { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+  #wrap.box { width: min(100vw, 640px); height: auto; aspect-ratio: 4 / 3; margin: 0 auto; }
+  @media (max-width: 899px) { #wrap.box { aspect-ratio: 4 / 5; } }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  #ov { pointer-events: none; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255, 253, 248, 0.92); border-top: 1px solid #d9cfae; padding: 4px 6px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-height: 40vh; overflow: auto; }
+  #bar.off { display: none; }
+  button, select { font: inherit; padding: 3px 7px; background: #f8f3e4; border: 1px solid #d9cfae; border-radius: 0; }
+  button.on { background: #0d7a70; color: #fff; }
+  #out { font: 12px/1.3 monospace; white-space: pre; }
+</style>
+</head>
+<body>
+<!-- Not shipped. Drives the whole picture from mock-state.js. B, C and D all use it.
+     Queries: state=middle  shot=arch|robin|tit|above|posters|break|sky  poster=P12  x=think,trails,...  q=0|1|2  nogl  gl1  reduce  still
+              parts=auto|none|stub|birds|world|birds,world   t=milliseconds (a fixed clock)   bar=0 (hide the buttons)   box (a 4:3 or 4:5 plate)
+              keep   sel=e2 (select a square)   cur=e4 (cursor)   focus=id   intro (play the opening)   seeds
+     Keys: 1..9, 0, - , = choose a state. The handle is window.HARNESS. -->
+<div id="wrap"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
+<div id="bar"></div>
+<script>
+(function () {
+  var q = {}; location.search.replace(/^\?/, '').split('&').forEach(function (kv) { if (!kv) return; var i = kv.indexOf('='); q[decodeURIComponent(i < 0 ? kv : kv.slice(0, i))] = i < 0 ? '' : decodeURIComponent(kv.slice(i + 1)); });
+  window.HQ = q;
+  var parts = q.parts === undefined ? 'auto' : q.parts, list = ['mock-state.js', 'shaders.js', 'scene.js'];
+  if (parts === 'auto') list.push('birds.js', 'world.js'); else parts.split(',').forEach(function (p) { if (p === 'birds' || p === 'world') list.push(p + '.js'); });
+  window.HLIST = list;
+  list.forEach(function (src) { document.write('<script src="' + src + '"><\/script>'); });
+})();
+</script>
+<script>
+(function () {
+  'use strict';
+  var q = window.HQ, M = window.BBMock;
+  if (!window.BBCore && M) window.BBCore = { K: M.K };
+  var K = window.BBCore.K, wrap = document.getElementById('wrap'), bar = document.getElementById('bar');
+  if ('box' in q) wrap.className = 'box';
+  if (q.bar === '0') bar.className = 'off';
+
+  /* test 7: a stub part with one box in each of the twelve materials */
+  if (q.parts === 'stub') {
+    var stub = { made: 0, flatCalls: 0, d: {}, moving: false, tex: null };
+    window.STUB = stub;
+    BBScene.register({ name: 'world',
+      init: function (ctx) {
+        stub.made++; stub.ctx = ctx; var kinds = ['wash', 'gold', 'feather', 'quill', 'eye', 'glass', 'cloth', 'paper', 'wire', 'glow', 'flat'], i;
+        var tc = ctx.textCanvas(64, 64); tc.c2d.fillStyle = '#f8f3e4'; tc.c2d.fillRect(0, 0, 64, 64); tc.c2d.fillStyle = '#a8481f'; tc.c2d.fillRect(8, 8, 20, 20); stub.tc = tc; stub.tex = ctx.texture(tc.canvas);
+        for (i = 0; i < kinds.length; i++) {
+          var k = kinds[i], params = k === 'wash' ? { base: [0.8, 0.3, 0.2] } : k === 'feather' ? { regions: [[0.85, 0.39, 0.16, 1]], cell: 10, streak: 0.3 } : k === 'paper' ? { texture: stub.tex } : k === 'cloth' ? { a: '#0d7a70', b: '#fffdf8', size: 0.25 } : k === 'wire' ? { colour: [0.88, 0.68, 0.2] } : k === 'glow' ? { soft: false } : {};
+          var mesh = k === 'wire' ? ctx.ribbon([[0, 0, -0.4], [0, 0.4, 0], [0, 0, 0.4]], { width: 0.08, minPx: 1.25 }) : k === 'quill' || k === 'paper' ? ctx.mesh(ctx.quad(0.8, 0.8)) : ctx.mesh(ctx.box(0.35, 0.35, 0.35));
+          var d = ctx.drawable({ mesh: mesh, material: ctx.material(k, params), instances: k === 'wash' ? 3 : 1, layer: k === 'glass' || k === 'flat' ? 'clear' : 'solid', shadow: k === 'wash', outline: k === 'wash', joints: k === 'feather' ? 2 : 0, xray: k === 'wash' ? 'drain' : k === 'gold' ? 'keep' : k === 'wire' ? 'hairline' : k === 'cloth' ? 'hide' : 'drain' });
+          d.setMatrix(0, ctx.mat4.compose(ctx.mat4.translation(5.4, 3.2, -5.5 + i), k === 'quill' || k === 'paper' ? ctx.mat4.rotY(Math.PI / 2) : ctx.mat4.create()));
+          if (k === 'wash') { d.setMatrix(1, ctx.mat4.translation(5.4, 4.2, -5.5)); d.setMatrix(2, ctx.mat4.translation(5.4, 5.2, -5.5)); d.count = 1; }
+          if (k === 'flat') d.setTint(0, [0.18, 0.37, 0.66, 0.6]); if (k === 'glow') d.setTint(0, [0.9, 0.7, 0.2, 0.8]);
+          stub.d[k] = d;
+        }
+        stub.d.sky = ctx.drawable({ mesh: null, material: ctx.material('sky', { source: 'return mix(uHor, uZen, smoothstep(0.0, 0.8, dir.y)) * uMul;', uniforms: { uMul: [1, 1, 1] } }), layer: 'sky', xray: 'keep' });
+        ctx.pickBox('stubbox', [5.05, 2.85, -5.85], [5.75, 3.55, -5.15]);
+      },
+      update: function (frame) { stub.frame = frame; return stub.moving; },
+      flat: function (c, frame, map) { stub.flatCalls++; var m = map(-5, -7); c.fillStyle = '#5f93b8'; c.fillRect(m[0] - 4, m[1] - 4, 8, 8); },
+      box: function (id) { return id === 'stubbox' ? { min: [5.05, 2.85, -5.85], max: [5.75, 3.55, -5.15] } : null; },
+      dbg: function () { return { stub: true, made: stub.made }; } });
+  }
+
+  var gl = document.getElementById('gl'), ov = document.getElementById('ov');
+  var opts = { tier: q.q === undefined ? -1 : +q.q, keep: 'keep' in q, noGL: 'nogl' in q, gl1: 'gl1' in q, reduce: 'reduce' in q, still: 'still' in q, intro: 'intro' in q, colours: K.COL };
+  var scene = BBScene.create(gl, ov, opts);
+  var names = M.names || Object.keys(M.states), cur = q.state && M.states[q.state] ? q.state : 'middle', got = M.get(cur), fixedT = q.t !== undefined ? +q.t : null, layers = {};
+  if ('sheet' in q) {   /* the twelve piece meshes in two rows, for crops */
+    var st = got.state, order = [6, 5, 3, 2, 4, 1], used = {};
+    st.pieces.forEach(function (p) { p.alive = false; });
+    [0, 1].forEach(function (side) { order.forEach(function (t, i) { var p = st.pieces.filter(function (x) { return x.side === side && x.type === t && !used[x.id]; })[0]; used[p.id] = 1; p.alive = true; p.square = (q.sheet === 'rank' ? (side === 0 ? 16 : 40) + 1 + i : (1 + i) * 8 + (side === 0 ? 2 : 5)); }); });
+    st.shelf = [[], []]; st.think = null; st.guess = null; st.check = -1; st.flight = null;
+  }
+  if (q.zoom) scene.zoom(+q.zoom);
+  function setState(n) { if (!M.states[n]) return false; cur = n; got = M.get(n); got.state.rev = (got.state.rev || 0) + Math.floor(Math.random() * 1e6) + 1; sel.value = n; return true; }
+  function sq(s) { return (s.charCodeAt(0) - 97) + (parseInt(s[1], 10) - 1) * 8; }
+  (q.x || '').split(',').forEach(function (k) { if (k) layers[k] = true; }); scene.setLayers(layers);
+  if (q.shot) scene.setShot(q.shot, { instant: true, poster: q.poster });
+  if (q.cur) scene.setCursor(sq(q.cur));
+  if (q.sel) scene.setSelection(sq(q.sel), [{ to: sq(q.sel) + 8, capture: false }, { to: sq(q.sel) + 16, capture: false }, { to: sq(q.sel) + 9, capture: true }]);
+  if (q.focus) scene.setFocusPiece(+q.focus);
+  var H = window.HARNESS = { scene: scene, K: K, state: function () { return got.state; }, aux: function () { return got.aux; }, setState: setState, name: function () { return cur; },
+    now: function () { return fixedT === null ? performance.now() : fixedT; }, setNow: function (t) { fixedT = t; }, last: null, frames: 0, errors: [],
+    drawOnce: function (t) { var a = got.aux; if ('seeds' in q) { a = Object.assign({}, a); a.guessSeeds = [{ from: 12, to: 28, n: 2 }, { from: 6, to: 21, n: 1 }, { from: 11, to: 27, n: 1 }]; } H.last = scene.draw(got.state, t === undefined ? H.now() : t, a); return H.last; } };
+  window.addEventListener('error', function (e) { H.errors.push(String(e.message)); });
+
+  /* the buttons: one for every scene command */
+  function btn(label, fn, group) { var b = document.createElement('button'); b.textContent = label; b.onclick = function () { fn(b); }; bar.appendChild(b); return b; }
+  var sel = document.createElement('select'); names.forEach(function (n) { var o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o); }); sel.value = cur; sel.onchange = function () { setState(sel.value); }; bar.appendChild(sel);
+  K.SHOTS.forEach(function (s) { btn(s, function () { scene.setShot(s); }); });
+  K.LAYERS.concat(K.EXTRAS).forEach(function (l) { var b = btn(l, function (bb) { layers[l] = !layers[l]; var o = {}; o[l] = layers[l]; scene.setLayers(o); bb.className = layers[l] ? 'on' : ''; }); if (layers[l]) b.className = 'on'; });
+  [0, 1, 2].forEach(function (t) { btn('tier ' + t, function () { scene.setTier(t); }); });
+  btn('pause', function (b) { H.paused = !H.paused; scene.setPaused(H.paused); b.className = H.paused ? 'on' : ''; });
+  btn('lose', function () { scene.lose(); }); btn('restore', function () { scene.restore(); });
+  btn('zoom in', function () { scene.zoom(0.9); }); btn('zoom out', function () { scene.zoom(1.1); });
+  btn('cursor', function () { H.c = ((H.c === undefined ? 27 : H.c) + 1) % 64; scene.setCursor(H.c); });
+  btn('select e2', function () { scene.setSelection(12, [{ to: 20, capture: false }, { to: 28, capture: false }]); }); btn('unselect', function () { scene.setSelection(-1); });
+  btn('clock', function (b) { fixedT = fixedT === null ? performance.now() : null; b.className = fixedT === null ? '' : 'on'; });
+  var sl = document.createElement('input'); sl.type = 'range'; sl.min = 0; sl.max = 20000; sl.step = 10; sl.value = fixedT || 0; sl.oninput = function () { fixedT = +sl.value; }; sl.title = 'now, in milliseconds'; bar.appendChild(sl);
+  var out = document.createElement('span'); out.id = 'out'; bar.appendChild(out);
+  var drag = null;
+  gl.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY, moved: false }; });
+  window.addEventListener('pointermove', function (e) { if (!drag) return; var dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; if (drag.moved) { scene.orbit(dx, dy); drag.x = e.clientX; drag.y = e.clientY; } });
+  window.addEventListener('pointerup', function (e) { if (drag && !drag.moved) { var s = scene.pick(e.clientX, e.clientY), t = scene.pickThing(e.clientX, e.clientY); H.picked = { sq: s, thing: t }; if (s >= 0) scene.setCursor(s); } drag = null; });
+  gl.addEventListener('wheel', function (e) { scene.zoom(e.deltaY > 0 ? 1.08 : 0.92); e.preventDefault(); }, { passive: false });
+  window.addEventListener('keydown', function (e) { var keys = '1234567890-=', i = keys.indexOf(e.key); if (i >= 0 && names[i]) setState(names[i]); });
+  window.addEventListener('resize', function () { scene.resize(); });
+  function loop() { try { H.drawOnce(); H.frames++; } catch (err) { H.errors.push(String(err && err.stack || err)); if (window.console) console.error(err); }
+    if (H.frames % 30 === 0 && q.bar !== '0') { var d = scene.dbg(); out.textContent = ' ' + d.kind + ' tier ' + d.tier + '  calls ' + d.drawCalls + '  tris ' + d.triangles + '  frames ' + d.frames + '  xray ' + d.xray.toFixed(2); }
+    requestAnimationFrame(loop); }
+  H.ready = new Promise(function (res) { requestAnimationFrame(function () { loop(); res(true); }); });
+})();
+</script>
+</body>
+</html>
