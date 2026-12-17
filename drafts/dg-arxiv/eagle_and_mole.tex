@@ -1,0 +1,305 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\newtheorem{lemma}{Lemma}
+\newtheorem*{identity}{Identity}
+\newtheorem*{corollary}{Corollary}
+\newcommand{\Inv}{\mathrm{Inv}}
+\newcommand{\Foot}{\mathrm{Foot}}
+\newcommand{\Des}{\mathrm{Des}}
+\newcommand{\DG}{\mathrm{DG}}
+
+\title{The Eagle and the Mole:\\ delayed gratification in self-sorting arrays depends on the ruler}
+\author{Alexander Sabine\\ \small Honami, Isle of Wight, UK}
+\date{Draft of 17 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{quote}\itshape
+Does the Eagle know what is in the pit?\\
+Or wilt thou go ask the Mole:\\
+Can Wisdom be put in a silver rod?\\
+Or Love in a golden bowl?\par
+\upshape\hfill --- William Blake, ``Thel's Motto'', \emph{The Book of Thel} (1789)
+\end{quote}
+
+\begin{abstract}
+\noindent Zhang, Goldstein and Levin (2025) reported that self-sorting arrays show \emph{delayed gratification} (DG): they temporarily move away from the sorted state to gain later, and do so more when some cells are frozen. The result is now cited as a competency that was never written into the algorithm. I show that DG, as measured, belongs to the pair (system, ruler) and not to the cells. (i)~Every swap made by a bubble or insertion cell removes exactly one inversion, and the Spearman footrule never rises; the setbacks that DG counts exist only on the adjacent-order ruler. This is proved, and it held in all 1{,}600 runs of a pre-registered, externally timestamped study on the authors' code. (ii)~On the committed code, frozen cells can be pushed aside, and DG is flat in the number of frozen cells ($0.39$; published $0.24$ rising to $0.37$). (iii)~The rise appears when frozen cells are immovable, and a textbook bubble sort with no cell-level policy shows it at the published slope. In exploratory simulations the rise has two sources: the DG statistic grows as arrays get shorter, with no frozen cells at all, and it grows when the traces of independent segments are interleaved. I state what this does and does not show, give credit to independent audits that reached overlapping conclusions, and end with a reading. Blake's motto and Winnicott's transitional object describe the situation exactly: a measure of progress is made by us, and what it shows is found through it. I use the case to say briefly where I stand on Levin's Platonic space.
+\end{abstract}
+
+\section{Introduction}
+
+\paragraph{The claim.} Zhang, Goldstein and Levin \cite{zgl} recast three classical sorting algorithms so that each element of the array is a ``cell'' that applies the rule from its own position, and allowed some cells to be ``frozen''. They report several competencies. This paper is about one of them. Delayed gratification is defined as ``the ability to temporarily go further away from a goal in order to achieve gains later in the process'', with the gloss that ``none of the algorithms have this capability explicitly coded; where present, it is an emergent property of the algorithm dynamics'' \cite[Glossary]{zgl}. The authors are careful about one rival: ``a random walker will sometimes move further from its goal and thus exhibit what may look like Delayed Gratification. To demonstrate DG as a problem-solving strategy it must be shown to be performed specifically in the context of barriers.'' Their evidence is a trend. For cell-view bubble sort, mean DG is $0.24$, $0.29$, $0.32$ and $0.37$ with $0$ to $3$ frozen cells, from which they conclude that the arrays ``deploy Delayed Gratification in a context-sensitive manner''.
+
+\paragraph{Why it matters.} The result has travelled. Levin's statement of the Platonic-space hypothesis cites it as a known case: ``such traversals can offer surprising degrees of competency, such as delayed gratification'' \cite[\S4.3]{levin26}. A recent magazine account of that hypothesis presents bubble sort's delayed gratification as a behaviour that nobody programmed \cite{quanta}. A measurement on a hundred integers is carrying weight in an argument about where minds come from, so it is worth getting the measurement right.
+
+\paragraph{The criterion, and its author's warning.} The authors take their criterion from William James, and their Figure~6A illustrates his example. Iron filings pressed against a card never go round it to reach the magnet. ``Romeo and Juliet, if a wall be built between them, do not remain idiotically pressing their faces against its opposite sides'': Romeo finds another way. ``With the filings the path is fixed; whether it reaches the end depends on accidents. With the lover it is the end which is fixed, the path may be modified indefinitely'' \cite[ch.~I]{james}. The same book names the hazard in applying such a test. ``The \emph{great} snare of the psychologist is the \emph{confusion of his own standpoint with that of the mental fact} about which he is making his report'' \cite[ch.~VII, p.~196]{james}. James called it the psychologist's fallacy. Lloyd Morgan's canon is the comparative psychologist's version of the same caution \cite{morgan}.
+
+\paragraph{The question.} To say that a system went ``further away from a goal'' one needs a measure of distance to the goal. For a sorted array there are several standard ones, and they do not agree about which steps go backwards. The theory of measurement has a rule for this situation: a statement about a measured quantity is meaningful only if its truth survives every admissible change of scale \cite{stevens}. Dennett's test for a real pattern, and Poincar\'e's account of convention in geometry, make neighbouring points: a description we choose can still be forced on us once chosen, and the work is to say which part is which \cite{dennett,poincare}. The construct of delayed gratification itself has this history in my own field. The preschool delay task \cite{mischel} was long read as measuring a trait of the child; later work showed that waiting tracks how reliable the child has found the adult to be, and that much of its predictive power is carried by the child's circumstances \cite{kidd,watts}. The behaviour was real. Where it lived had to be relocated.
+
+So the question here is narrow: \emph{does the DG of self-sorting arrays survive a change of ruler, and does its rise with frozen cells require anything of the cells?}
+
+\paragraph{What is shown.}
+\begin{enumerate}
+\item On the two standard global measures of disorder, bubble and insertion cells never go backwards. This is a theorem (Lemmas~\ref{l:inv}--\ref{l:foot}); it held in every run of a pre-registered study (\S\ref{s:study}).
+\item The authors' committed code does not reproduce the published rise of DG with frozen cells, nor its level (\S\ref{s:study}).
+\item The rise does appear when frozen cells cannot be moved, and it appears equally for a textbook bubble sort. Immovable cells cut the array into independent pieces (Lemma~\ref{l:part}), and the DG statistic responds to the cutting itself (\S\ref{s:mech}).
+\end{enumerate}
+
+\paragraph{What is not new, and what is.} That the effect depends on the metric has been said before, informally: in a comment by Pandurangi \cite{pandurangi}, in an essay by Kerr \cite{kerr}, and in an independent reimplementation \cite{baker} and, more recently, in two code audits \cite{craftlinks,barrtmos}, which also observe that inversions never rise and that immovable cells act as walls. Those audits reached their conclusions independently of this work, and one of them corrected mine (\S\ref{s:mech}). What this paper adds is the proofs, a test on the authors' own code whose predictions and thresholds were fixed and timestamped before any trajectory existed, the separation of movable from immovable frozen cells as the reason the published trend does not reproduce, and a decomposition of the trend into two measured components. Algotype clustering, the paper's other main result, is not examined here.
+
+\paragraph{The result in plain terms.} A line of children sorts itself by height. The only move allowed is for two neighbours who are the wrong way round to swap. Two people keep score. The Eagle, overhead, counts every pair of children anywhere in the line who are in the wrong order. Each swap mends exactly one such pair, so her number falls by one every time and never rises. The Mole, down in the line, can see only who is standing next to whom. A swap mends one pair of neighbours and can spoil the pair next door, so his number sometimes rises before it falls. On his board the children step back in order to get ahead. On hers they never stepped back at all. Glue a few children to the floor and the Mole's ``patience score'' climbs, even if the children follow the plainest rule there is, because the glued children cut the line into short separate lines and the score is sensitive to that. The swaps are the same whoever watches. The patience is in the rod. Figure~\ref{f:rulers} shows the same thing with the numbers.
+
+\begin{figure}[t]
+\centering\includegraphics[width=\textwidth]{fig1_rulers.pdf}
+\caption{The same swaps on different rulers. (a)~One run of 100 bubble cells with no frozen cells. Inversions fall by exactly one at each swap (Lemma~\ref{l:inv}); adjacent descents, the measure used in \cite{zgl}, rise and fall. One setback and its recovery, the unit of the DG index, are shaded. (b)~Total rise per run on the family of rulers $I_w$ that count out-of-order pairs at most $w$ apart (mean of 60 runs, with $95\%$ intervals). The setbacks shrink as the ruler sees further and are impossible from $w=50$ (Lemma~\ref{l:win}).}\label{f:rulers}
+\end{figure}
+
+\section{The system, three rulers and the statistic}
+
+An array holds the values $0,\dots,n-1$ in some order $a$. A \emph{bubble cell} compares itself with one neighbour, chosen at random, and swaps if the two are out of order; an \emph{insertion cell} swaps with its left neighbour under a further condition. In both, every swap exchanges an adjacent out-of-order pair. A frozen cell never initiates a swap. The paper's glossary defines two kinds: a \emph{movable} frozen cell can be swapped by an active neighbour, an \emph{immovable} one cannot \cite{zgl}.
+
+Three measures of disorder are used below.
+\begin{align*}
+\Inv(a)&=\#\{(i,j): i<j,\ a_i>a_j\} &&\text{inversions (Kendall distance to sorted) \cite{knuth}}\\
+\Foot(a)&=\textstyle\sum_i |a_i-i| &&\text{Spearman footrule \cite{dg77}}\\
+\Des(a)&=\#\{i: a_i>a_{i+1}\} &&\text{adjacent descents}
+\end{align*}
+$\Inv$ and $\Foot$ are global and bound each other within a factor of two \cite{dg77}. $\Des$ is local: it is the authors' ``monotonicity error'' (their function \texttt{get\_monotonicity}), and their Sortedness is its complement. $\Des\le\Inv$, with no bound the other way: two sorted halves in the wrong order have $\Des=1$ and $\Inv=n^2/4$.
+
+\paragraph{The DG statistic.} Let $e_0,\dots,e_T$ be the $\Des$ trace recorded after each swap. Remove repeats and sum consecutive changes of the same sign, giving alternating runs $d_1,\dots,d_m$. From the first rise, pair each rise $d_i>0$ (the \emph{setback}) with the fall $-d_{i+1}>0$ that follows it (the \emph{recovery}). The committed function \texttt{avg\_wandering\_range} returns
+\[
+\DG=\frac1N\sum_{\text{episodes}}\frac{\text{recovery}-\text{setback}}{\text{setback}}=\Big(\frac1N\sum\frac{\text{recovery}}{\text{setback}}\Big)-1 .
+\]
+It is a mean of ratios over episodes. The caption of the paper's Figure~6D defines the index as recovery over setback, which is $\DG+1$.
+
+\section{What is proved}\label{s:proofs}
+
+\begin{lemma}[inversions]\label{l:inv}
+Let $v<o$ with $o$ at position $p$ and $v$ at position $q>p$, and let $k$ be the number of values strictly between $v$ and $o$ lying strictly between positions $p$ and $q$. Swapping $v$ and $o$ changes $\Inv$ by exactly $-(2k+1)$. For an adjacent swap, $\Delta\Inv=-1$.
+\end{lemma}
+\begin{proof}
+The pair $(o,v)$ ceases to be inverted. Each of the $k$ intermediate values was inverted with both and is afterwards inverted with neither. Every other value keeps its order relative to both.
+\end{proof}
+The adjacent case is classical: bubble sort makes exactly as many exchanges as there are inversions \cite[\S5.1.1, \S5.2.2]{knuth}.
+
+\begin{lemma}[footrule]\label{l:foot}
+With $v<o$ and $p<q$ as above, the swap changes $\Foot$ by $g(v)-g(o)\le 0$, where $g(x)=|p-x|-|q-x|$ is nondecreasing in $x$.
+\end{lemma}
+
+\begin{lemma}[adjacent descents]\label{l:des}
+An adjacent swap at positions $(i,i+1)$ removes the descent there and can create descents at $(i-1,i)$ and $(i+1,i+2)$. Hence $\Delta\Des\in\{-1,0,+1\}$.
+\end{lemma}
+
+\begin{identity}
+For an integer trace $e_0,\dots,e_T$ let $C=\sum_t|e_t-e_{t-1}|$ be the total travel, $C^*=|e_T-e_0|$ the net change and $B=\sum_t\max(e_t-e_{t-1},0)$ the total rise. If $e_T\le e_0$ then the surplus $S:=C-C^*$ equals $2B$.
+\end{identity}
+
+\begin{corollary}
+Along every run of bubble or insertion cells, with movable frozen cells or none, $S_{\Inv}=S_{\Foot}=0$, while $S_{\Des}=2B_{\Des}$ is generally positive. The paper's ``temporary increase in error'' is $B_{\Des}$. It is identically zero on both global rulers.
+\end{corollary}
+
+\begin{lemma}[partition]\label{l:part}
+An immovable cell at position $f$ splits the array into $[0,f)$ and $(f,n-1]$, which never exchange values. With $k$ immovable cells the dynamics are those of $k+1$ independent arrays; each ends sorted internally, and the final $\Inv$ is the number of inversions between segments in the starting arrangement.
+\end{lemma}
+
+\begin{lemma}[no hidden clock]\label{l:deg}
+In any run of adjacent out-of-order swaps that ends sorted, the number of swaps a value takes part in equals the number of values it is inverted with at the start.
+\end{lemma}
+\begin{proof}
+By Lemma~\ref{l:inv} with $k=0$, each swap involving $v$ resolves exactly one inversion involving $v$ and creates none; none remain at the end.
+\end{proof}
+
+\paragraph{Between the Mole and the Eagle.} Let $I_w$ count out-of-order pairs at most $w$ apart, so that $I_1=\Des$ and $I_{n-1}=\Inv$.
+\begin{lemma}[window]\label{l:win}
+An adjacent swap of $x>y$ at positions $(p,p+1)$ changes $I_w$ by $-1+\epsilon_L+\epsilon_R$, where $\epsilon_L=1$ if position $p-w$ exists and holds a value strictly between $y$ and $x$, and $\epsilon_R$ likewise for position $p+1+w$. So $I_w$ can rise only if both window edges lie inside the array, and never rises when $2w+1\ge n$.
+\end{lemma}
+A ruler therefore needs to see only half the line for the setbacks to be impossible.
+
+\paragraph{Where the premise fails.} Lemmas~\ref{l:inv}--\ref{l:foot} need every swap to exchange an out-of-order pair. The selection cell with frozen cells present does not satisfy this. Its target pointer advances past a frozen occupant without reference to the cell's own position, can overshoot, and then moves the cell the wrong way. In a declared check, inversions rose by as much as 30, 98 and 106 with one to three frozen cells, and by zero with none. These are real global regressions. They follow from a branch that is written in the code, as two other readers have also noted \cite{kerr,craftlinks}, and the paper reports no DG trend for selection sort. The adjacent-descent ruler cannot tell these regressions from the harmless churn of bubble cells.
+
+\section{A pre-registered test on the authors' code}\label{s:study}
+
+\paragraph{Design.} Exploratory runs suggested the results below. To test them on data not yet seen, I froze a protocol, runner and scorer on 20 October 2026, with every threshold fixed, and committed their hash to the Bitcoin blockchain (block 972{,}295) before any trajectory existed. Random seeds were derived from the hash of a later block (972{,}301), which nobody could know at the time of freezing. The authors' code was loaded unchanged from their public repository at commit \texttt{1fd2bd5} and scored with their own functions. Four conditions were run, each with 100 cells and 100 experiments at each of $0$ to $3$ frozen cells ($1{,}600$ runs): the authors' cells as committed; the same with one line changed so that a frozen target is never swapped; and a textbook left-to-right bubble sort with movable and with immovable frozen cells. Pre-registration is used here in its ordinary sense \cite{nosek}: the prediction is declared before the data that could contradict it.
+
+\paragraph{Predictions.} P1: $S_{\Inv}=0$ and every swap removes one inversion, in every run; $S_{\Des}>0$ in every run; $S_{\Des}=2B_{\Des}$. P2: on the committed code the slope of DG on frozen count has an upper $95\%$ bound below half the published slope, and the level at zero frozen cells has a lower bound above $0.29$. P4: the textbook sort with immovable cells has a slope whose lower bound exceeds half the published slope. Two must-pass checks guarded against a broken harness. P2 could have failed. Had it failed, the published trend would have been confirmed on fresh runs.
+
+\paragraph{Result.} All predictions held (Table~\ref{t:study}, Figure~\ref{f:study}).
+
+\begin{figure}[h]
+\centering\includegraphics[width=\textwidth]{fig2_study.pdf}
+\caption{The pre-registered study: mean DG with $95\%$ intervals, 100 fresh runs per point. Colour marks the sort, line style the kind of frozen cell. The committed code (dashed blue) shows no trend. The trend appears with immovable cells (solid lines), and the textbook sort has the published slope.}\label{f:study}
+\end{figure}
+
+\begin{table}[h]
+\centering\footnotesize
+\begin{tabular}{lcccc@{\quad}l}
+\toprule
+& \multicolumn{4}{c}{mean DG, by number of frozen cells} & slope per frozen cell\\
+Condition (400 runs each) & 0 & 1 & 2 & 3 & [95\% interval]\\
+\midrule
+Authors' cells, as committed (movable) & 0.393 & 0.393 & 0.391 & 0.391 & $-0.001$ $[-0.004,+0.002]$\\
+Authors' cells, frozen made immovable & 0.387 & 0.412 & 0.430 & 0.465 & $+0.025$ $[+0.021,+0.029]$\\
+Textbook bubble, immovable & 0.083 & 0.130 & 0.178 & 0.211 & $+0.043$ $[+0.039,+0.047]$\\
+Textbook bubble, movable & 0.083 & 0.092 & 0.096 & 0.107 & $+0.008$ $[+0.005,+0.010]$\\
+\midrule
+Published, cell-view bubble \cite{zgl} & 0.24 & 0.29 & 0.32 & 0.37 & about $+0.043$\\
+\bottomrule
+\end{tabular}
+\caption{Delayed gratification on the adjacent-descent ruler, scored with the authors' function. On the inversion ruler the surplus was zero in all $1{,}600$ runs.}\label{t:study}
+\end{table}
+
+Three things follow. First, the ruler theorem held without exception, as it must. Second, in the committed code \texttt{BubbleSortCell.should\_move\_to} accepts a frozen target, so frozen cells are movable, and with movable frozen cells there is no trend. Third, the trend appears when frozen cells are immovable, and a sort with no cell-level policy of any kind shows it at the published slope. The authors' control separates a strategy from random backtracking. It cannot separate a strategy from whatever an immovable cell does to the statistic of a textbook sort.
+
+\paragraph{What does not reproduce, and what I cannot explain.} The classical level reproduces ($0.08$). The cell-view level at zero frozen cells does not: the authors' code gives $0.39$ here, as do two reimplementations of mine and an independent one \cite{barrtmos}, against the published $0.24$. I cannot account for the difference from the repository, which holds no saved trajectories and no code that produces the immovable-cell records its analysis script loads. Which kind of frozen cell produced the published table cannot be determined from the paper or the code. Only the authors can settle this.
+
+\section{Why the statistic rises with immovable cells}\label{s:mech}
+
+This section is exploratory. The simulations were written after the pre-registered study and after reading \cite{barrtmos}; nothing in them was fixed in advance.
+
+My first account was a segment-length effect: immovable cells cut the array into short pieces (Lemma~\ref{l:part}), setbacks are shorter in short pieces, recoveries are not, and a mean of ratios rises when its denominators shrink. An independent audit reports that this ``failed a direct control check'' and proposes instead that the rise comes from interleaving: four segments of full length, separated by three walls, write into one shared trace and score higher than one array of the same length \cite{barrtmos}. I tested both, holding one factor fixed while varying the other (Figure~\ref{f:mech}).
+
+\begin{figure}[h]
+\centering\includegraphics[width=\textwidth]{fig3_mechanism.pdf}
+\caption{Two sources of the rise, separated (exploratory simulations; 100 runs per point, $95\%$ intervals). (a)~With no frozen cells at all, DG is higher for shorter arrays. (b)~Immovable cells cut an array into independent segments of 100. For cells that act in random order the whole-array score rises with the number of segments, although each segment scored on its own trace is unchanged. The textbook sort, which visits segments in turn, does not respond. The cell-view sort here is a random-visit reimplementation run to completion, so its levels differ slightly from the threaded code of Table~\ref{t:study}.}\label{f:mech}
+\end{figure}
+
+Both effects are real, and they divide cleanly.
+\begin{itemize}
+\item \textbf{DG is not size-invariant.} With no frozen cells at all, a shorter array scores higher: from $0.38$ at $n=100$ to $0.50$ at $n=25$ for random-visit cells, and from $0.08$ to $0.38$ for the textbook sort. For the textbook sort this is the whole of the trend: its passes visit the segments one after another, so nothing is interleaved, and DG stays at $0.08$ however many walls separate full-length segments.
+\item \textbf{DG is not additive over independent systems.} For cells that act in random order, cutting an array into four independent full-length segments raises DG from $0.38$ to $0.445$, as \cite{barrtmos} found. Each segment scored on its own trace still gives $0.38$, and so do the four traces placed end to end. The increase is produced by merging the traces.
+\end{itemize}
+In the published design, where three walls fall at random in an array of 100, both operate on the cell-view sort; with both at once (four segments of 24) it scores $0.65$. Neither is a property of any cell. A cell in one segment cannot be affected by a wall it never meets, yet the score of the whole rises.
+
+A further observation concerns the statistic itself. Along the family $I_w$ of Lemma~\ref{l:win}, the total setback $B_w$ falls as the ruler widens (Figure~\ref{f:rulers}b: about $620$, $590$, $537$ and $395$ per run at $w=1,5,10,20$, and exactly zero from $w=50$), while DG, the mean ratio, \emph{rises} ($0.38$, $0.87$, $1.48$, $3.03$) until it drops to zero. An index that grows as the thing it is named for shrinks should not be read as an amount of it.
+
+\section{Limits}
+
+\begin{itemize}
+\item The immovable-cell condition and the textbook baselines are my code. No committed code of the authors' produces them. The one-line variant is documented in the package.
+\item The frozen study and its parent checks were built by one person working with an AI coding assistant (see the statement at the end). That is not independent replication. The overlapping results of \cite{baker,craftlinks,barrtmos}, obtained separately, are.
+\item Section~\ref{s:mech} is exploratory and should be treated as a hypothesis with supporting simulations.
+\item The published level of $0.24$ remains unexplained.
+\item The committed function \texttt{avg\_wandering\_range} returns a running sum, not a mean, when the trace ends on a rise (also noted in \cite{craftlinks}). It did not fire in any of the $1{,}600$ runs at the authors' polling interval, so it does not explain the published numbers. It can fire at shorter intervals, which is a reason to report medians beside means.
+\item Nothing here bears on algotype clustering, or on Levin's biological results.
+\end{itemize}
+
+\section{Discussion}\label{s:disc}
+
+\subsection{James's wall}
+
+Take James's criterion on its own terms. The mark of mind is a fixed end reached by varied means: build a wall and Romeo goes round. Lemma~\ref{l:part} says what self-sorting cells do when a wall is built. Nothing goes round an immovable cell. Each segment sorts itself and stops, and the array ends unsorted, with exactly the between-segment inversions it started with. Those are the filings against the card. When the frozen cell is movable the array does sort, because active neighbours push the frozen cell along; no cell departs from its rule to do so, and no global measure records a step back. In neither case is a path modified. The appearance of a detour comes from scoring a global task with a local rod, and its increase with the number of walls comes from what walls do to the score.
+
+This is the psychologist's fallacy in a pure form. ``Going backwards'' is a fact about the observer's standpoint, the adjacent-order measure, reported as a fact about the cells.
+
+\subsection{The Eagle, the Mole and the silver rod}
+
+Blake's motto asks who should be consulted about the pit, and whether wisdom can be put in a measuring rod. I read the first couplet as a statement about standpoints and the second as a statement about instruments. Neither is a rebuke to measurement. The Mole's count is correct. Adjacent descents do rise and fall, and for some purposes the local view is the one wanted. The Eagle's count is correct too. The error is to take either reading for the creature, which Blake elsewhere called single vision. A competency is a claim about a system, and a claim about a system should not change when the rod does.
+
+\emph{The Book of Thel} is also a model of the enquiry it cautions. Thel asks the Lilly, the Cloud, the Worm and the Clod of Clay what their lives are for, and each answers from its own station. Levin's programme asks very small things what they can do, and takes the answers seriously. I share that instinct. The motto is the discipline that goes with it.
+
+\subsection{Made and found}
+
+My background is in child development, and the frame I find most exact is Winnicott's. Of the infant's first treasured possession he wrote that ``it is a matter of agreement between us and the baby that we will never ask the question: `Did you conceive of this or was it presented to you from without?'\,'' and he asked for that paradox ``to be accepted and tolerated and respected, and for it not to be resolved'' \cite{winnicott}.
+
+A measure of progress sits in the same place. We make it, and through it the array's behaviour is presented to us. The present case lets the two sides be separated with unusual cleanness.
+\begin{itemize}
+\item \emph{Found.} Lemmas~\ref{l:inv}--\ref{l:win} and the identity $S=2B$ are theorems. They hold whoever looks, and every run confirms them.
+\item \emph{Made.} Which quantity is called progress is a choice. $\Des$ is one, $\Inv$ and $\Foot$ are others, and the ratio form of DG is a further choice laid over the first.
+\item \emph{Found through something made.} Once the ruler and the statistic are fixed, the value of DG is forced by the dynamics. It is a determinate fact about the pair.
+\end{itemize}
+Winnicott also described how a thing passes from being the child's creation to being a real object in a shared world: it is attacked, and it survives \cite[ch.~6]{winnicott}. That is a fair description of what a control is for. Two tests of survival are available for any claimed competency.
+\begin{enumerate}
+\item \textbf{Ruler invariance.} Does the pattern survive a change of progress measure?
+\item \textbf{Carried history.} Does it depend on anything the system carries beyond its present state?
+\end{enumerate}
+The arrays end sorted on every ruler; that pattern survives. Delayed gratification is present on one ruler and absent on the others, and by Lemma~\ref{l:deg} the cells carry no history at all. It does not survive. Hippolyta gives the first test in a sentence, answering Theseus's view that the lovers' story is imagination giving ``to airy nothing a local habitation and a name'': their minds ``transfigured so together'' witness more than fancy, and the story ``grows to something of great constancy'' \cite{mnd}. Constancy across observers is the mark of something found. Delayed gratification in these arrays lacks it.
+
+I do not conclude that it is ``only the ruler''. That would resolve the paradox in the other direction. The setbacks on $\Des$ are real events, and it took the dynamics to produce them. The claim is about where the pattern lives: in the pair, and it should be reported as a property of the pair.
+
+\subsection{A note on Platonic space}
+
+Levin proposes that physical systems are ``interfaces for a non-physical space of patterns that ingress through these interfaces'' \cite{levinblog}, and that bodies of every kind serve as ``pointers \ldots into a rich latent space of patterns'' \cite[\S4.2]{levin26}. The term and much of the picture are Whitehead's \cite{whitehead}. The argument begins from an observation I accept: ``There are facts which are not physical facts'' \cite{levinblog}. Lemma~\ref{l:inv} is one. No experiment on silicon is needed to know that an adjacent swap removes one inversion, and no physics could make it otherwise.
+
+The present result bears on that hypothesis in one limited way and leaves the rest untouched.
+
+\emph{What it removes.} Delayed gratification in sorting arrays should not be cited as a competency that arrives uncoded. On any global measure it is absent, and its rise with obstacles is reproduced by a textbook sort. Surprise is a relation between a system and an observer's expectations, formed with a particular rod in hand, and a surprise that disappears when the rod is changed is not evidence of anything entering from elsewhere.
+
+\emph{What it leaves standing.} Everything else. A hypothesis is not refuted by the loss of one exhibit, and the result gives no support to my own view either. I state that view here only so that the reader can discount for it.
+
+There are three answers on offer to the question of where forms come from. \emph{Given}: they exist before their instances and enter the world from elsewhere. \emph{Produced}: history makes them. \emph{Made and found}: both, and the question ``which?'' is not to be pressed where it has no answer. I hold the third, with a division of labour. What is possible is fixed by structure, and made by no history; the lemmas above are of that kind, and I have no quarrel with calling them discovered. Which forms actually appear, how readily, and under what description, is laid down by what has happened: by settled events in the system, and by the choices of rod made by those who look. On this reading the realm of forms is not a second place from which patterns travel. It is, in Blake's line, that ``Eternity is in love with the productions of time'' \cite{mhh}: what is lasting is reached through finite things that have been made and have persisted.
+
+The sorting array is a small, complete instance. The necessity was found. The rod was made. The ``competency'' was neither in the cells nor sent to them; it was the meeting of the two. James said of our categories that ``we carve out everything, just as we carve out constellations, to suit our human purposes'' \cite{pragmatism}; the stars are not carved, and the constellation is.
+
+This position can lose. If a form were shown to pass between physically isolated systems, or to survive the erasure of whatever carried it, the given side would have been seen acting alone. Against a Platonic space whose contents update with use, I know of no experiment that separates the two views, and I record that as undecided. None of this is established by the present paper.
+
+\subsection{The history the observers bring}
+
+The second test applies to observers as well as to systems. Much current work, my own included, is now done by people exploring the latent structure of language models together and reporting patterns that seem to emerge from it. A model's latent space is built from what people have written. What its users find there they publish, and what they publish returns to the model and to each other. A pattern that appears to arise from the latent structure may therefore be the trace of that two-way traffic between people over time, a collective mirror, and it will look like emergence to anyone who has not tracked what was carried in.
+
+Section~\ref{s:mech} contains an exact small analogue. Four independent segments each score $0.38$. Written into one shared log they score $0.445$. Nothing changed in any segment. The increase came from merging histories, and an observer who saw only the shared log would credit it to the array.
+
+This paper is itself a case. \emph{[Author to confirm:]} it was written with an AI model trained on text that may include earlier statements of the ruler point \cite{pandurangi}, and at least four people have now arrived at that point. I cannot establish that these arrivals were independent of one another, or mine of the model's. Agreement among us is weaker evidence than it looks. What carries the weight is the proof and the pre-registered run, which hold whoever thought of them first.
+
+The practical consequence is provenance. Before a pattern is credited to a latent space, of a model or of nature, two things should be on record: that it survives a change of ruler, and what history its discoverers brought to it. A dated search for prior statements, predictions fixed before the data, and a log of who had read what are the ordinary means. I offer this as a caution and a hypothesis. The analogy is not evidence for it.
+
+\section{Suggested controls}
+
+For any claim that a system goes backwards in order to go forwards:
+\begin{enumerate}
+\item report the index on more than one measure of distance to the goal, including a global one; if it is zero there, that is the result;
+\item report it for a baseline with no agent-level policy under the same obstacles;
+\item when obstacles partition the system, report it for unobstructed systems of the resulting sizes, and for each part separately;
+\item report medians beside means for any mean of ratios;
+\item say which kind of frozen cell was used, and keep the trajectories;
+\item record what the investigators, and any AI model they worked with, had already seen.
+\end{enumerate}
+If the trajectories behind the published table exist, they would settle both the level and the source of the rise.
+
+\section*{Reproducibility}
+The package accompanying this paper contains the frozen protocol, runner, scorer, hashes and all $1{,}600$ per-run records; the earlier declared checks; two quick scripts that verify the lemmas and the table against a local clone of the authors' repository; and the exploratory simulations and figure scripts of \S\ref{s:mech}. Nothing of the authors' is redistributed. \emph{[Repository URL and archive DOI to be added.]}
+
+\section*{Correspondence with the authors}
+\emph{[To be completed before submission: the date on which the technical note was sent to T.~Zhang, A.~Goldstein and M.~Levin, and their reply, if any.]} The note was written to them first, and this paper remains open to their correction. Their decision to publish their code is what made this work possible.
+
+\section*{Use of AI tools}
+\emph{[To be completed by the author. Suggested wording:]} The studies were designed and directed by the author. Code, checks and drafts were produced with an AI coding assistant (Anthropic's Claude) and reviewed by the author, who takes responsibility for every claim. Because the same model assisted throughout, agreement between the studies is not independent confirmation.
+
+\begin{thebibliography}{99}\small
+\bibitem{zgl} T. Zhang, A. Goldstein and M. Levin, Classical sorting algorithms as a model of morphogenesis: self-sorting arrays reveal unexpected competencies in a minimal model of basal intelligence, \emph{Adaptive Behavior} 33(1) (2025) 25--54, doi:10.1177/10597123241269740; arXiv:2401.05375. Code: \url{https://github.com/Zhangtaining/cell_research}, commit \texttt{1fd2bd5}.
+\bibitem{levin26} M. Levin, Ingressing minds: causal, non-physical patterns in-form natural, synthetic, and hybrid embodiments, \emph{Philosophies} 11(5) (2026) 161, doi:10.3390/philosophies11050161.
+\bibitem{levinblog} M. Levin, A short argument on Platonic space, \emph{thoughtforms.life}, 31 March 2026.
+\bibitem{quanta} N. Wolchover, Does behavior emerge from beyond the physical world?, \emph{Quanta Magazine}, 30 November 2026.
+\bibitem{james} W. James, \emph{The Principles of Psychology}, vol.~1, Henry Holt, New York, 1890.
+\bibitem{pragmatism} W. James, \emph{Pragmatism}, Longmans, Green, New York, 1907, Lecture~VII.
+\bibitem{morgan} C. Lloyd Morgan, \emph{An Introduction to Comparative Psychology}, Walter Scott, London, 1894.
+\bibitem{stevens} S. S. Stevens, On the theory of scales of measurement, \emph{Science} 103 (1946) 677--680.
+\bibitem{dennett} D. C. Dennett, Real patterns, \emph{Journal of Philosophy} 88 (1991) 27--51.
+\bibitem{poincare} H. Poincar\'e, \emph{La Science et l'Hypoth\`ese}, Flammarion, Paris, 1902.
+\bibitem{mischel} W. Mischel, E. B. Ebbesen and A. R. Zeiss, Cognitive and attentional mechanisms in delay of gratification, \emph{Journal of Personality and Social Psychology} 21 (1972) 204--218.
+\bibitem{kidd} C. Kidd, H. Palmeri and R. N. Aslin, Rational snacking: young children's decision-making on the marshmallow task is moderated by beliefs about environmental reliability, \emph{Cognition} 126 (2013) 109--114.
+\bibitem{watts} T. W. Watts, G. J. Duncan and H. Quan, Revisiting the marshmallow test: a conceptual replication investigating links between early delay of gratification and later outcomes, \emph{Psychological Science} 29 (2018) 1159--1177.
+\bibitem{knuth} D. E. Knuth, \emph{The Art of Computer Programming}, vol.~3: \emph{Sorting and Searching}, 2nd ed., Addison-Wesley, 1998.
+\bibitem{dg77} P. Diaconis and R. L. Graham, Spearman's footrule as a measure of disarray, \emph{Journal of the Royal Statistical Society B} 39 (1977) 262--268.
+\bibitem{nosek} B. A. Nosek, C. R. Ebersole, A. C. DeHaven and D. T. Mellor, The preregistration revolution, \emph{PNAS} 115 (2018) 2600--2606.
+\bibitem{pandurangi} A. Pandurangi, comment on M. Levin, ``Living things are not machines (also, they totally are)'', \emph{thoughtforms.life}, 14 July 2025.
+\bibitem{kerr} B. Kerr, Nowhere to hide, Substack essay, 12 September 2026, \url{https://bretkerr.substack.com/p/nowhere-to-hide}.
+\bibitem{baker} alexbaker0, Self-sorting-cells (JavaScript reimplementation), \url{https://github.com/alexbaker0/Self-sorting-cells}.
+\bibitem{craftlinks} craftlinks, Sorting out the hype: a code-level audit of Levin et al., \url{https://github.com/craftlinks/levin-sorting-audit} (accessed 17 December 2026).
+\bibitem{barrtmos} barrtmos, Morphogenesis in bubble sort: visual and deterministic replication, \url{https://github.com/barrtmos/morphogenesis-in-bubble-sort} (accessed 17 December 2026).
+\bibitem{winnicott} D. W. Winnicott, \emph{Playing and Reality}, Tavistock, London, 1971. The first quotation is from ``Transitional objects and transitional phenomena'' (1953), reprinted as ch.~1; the second from the Introduction.
+\bibitem{whitehead} A. N. Whitehead, \emph{Process and Reality}, Macmillan, New York, 1929.
+\bibitem{mnd} W. Shakespeare, \emph{A Midsummer Night's Dream}, 5.1.15--28 (Folger edition).
+\bibitem{mhh} W. Blake, \emph{The Marriage of Heaven and Hell} (c.~1790), ``Proverbs of Hell''; \emph{The Book of Thel} (1789). Texts as in D. V. Erdman (ed.), \emph{The Complete Poetry and Prose of William Blake}, rev.\ ed., Anchor, 1988.
+\end{thebibliography}
+\end{document}
