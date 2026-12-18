@@ -33,3 +33,7 @@ Open items: confirm photo credit; Erdman reading of the plate 10 proverb (Improv
 - The mathematics appendix is gone from the essay. `MATHEMATICS.md` (an unchanged copy of the Phoenix record) now sits only inside `/eagle-mole/eagle_mole_materials.zip` and in the `anc/` folder of the arXiv package.
 - The appendix prints `reproduce.py` only; the October study's scripts and protocol are in the archive.
 - `./make_arxiv.sh` builds `arxiv_submission.tar.gz` (TeX source, used figures, `anc/`). It was tested by compiling from the unpacked package alone.
+
+## Update 5, 18 December 2026
+
+- `MATHEMATICS.md` in the archive is replaced by `CRR.md`: the axioms, definitions and propositions of the canonical CRR statement v3.1 (ashes_crr `theory/CRR.md`), the six commitments (ashes_crr `ontology/02_commitments.md`), and the Phoenix conditional mathematical core. Hypotheses and test records are left out and pointed to at their sources. It is also served at `/eagle-mole/CRR.md`.
