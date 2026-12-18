@@ -1,6 +1,6 @@
 # The Eagle, the Mole and the Journey to B: Substack version
 
-The same essay as the arXiv version, laid out for Substack. Open
+The same essay as the Zenodo version (https://doi.org/10.5281/zenodo.25388808), laid out for Substack. Open
 `eagle_mole_substack.html` in a browser to read it, and copy from it into
 the Substack editor.
 
@@ -36,15 +36,14 @@ the Substack editor.
 If a picture does not come across when you paste, drag the file in at the
 same place and paste its caption into Substack's caption field.
 
-## What differs from the arXiv version
+## What differs from the Zenodo version
 
 - The code appendix is left out. Two sentences that pointed to it now point
   to the script "that accompanies the essay" and to temporalgrammar.ai/eagle-mole.
 - Citations are numbered in order of first use, with the list at the end.
 - The abstract is headed "In brief".
 - The table and the line of seven are pictures, because Substack has no tables.
-- One closing line points to the arXiv version. Fill in its link (highlighted
-  on the page) once arXiv has listed the paper.
+- One closing line points to the Zenodo record.
 
 Everything else is the essay word for word. The page was built from
 `eagle_mole_journey.tex`.
