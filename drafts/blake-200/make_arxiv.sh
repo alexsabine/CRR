@@ -8,7 +8,7 @@ rm -rf _arxiv && mkdir -p _arxiv/figs _arxiv/code _arxiv/anc
 cp eagle_mole_journey.tex _arxiv/
 cp code/reproduce.py _arxiv/code/
 for f in $(grep -o 'figs/[A-Za-z0-9_]*\.\(pdf\|jpg\)' eagle_mole_journey.tex | sort -u); do cp "$f" _arxiv/figs/; done
-unzip -q ../../eagle-mole/eagle_mole_materials.zip -d _arxiv/anc
+unzip -q ../../eagle-mole/eagle_mole_code.zip -d _arxiv/anc
 tar -czf arxiv_submission.tar.gz -C _arxiv .
 rm -rf _arxiv
 tar -tzf arxiv_submission.tar.gz
