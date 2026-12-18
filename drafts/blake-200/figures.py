@@ -117,3 +117,23 @@ for i,(lab,al,po) in enumerate(rows):
         ax.add_patch(Rectangle((j*.33,y),.24,.24,fc=MOLE if filled else 'white',ec=MOLE if filled else EAGLE,lw=1))
     ax.text(-.18,y+.12,lab,ha='right',va='center',fontsize=9); ax.text(13*.33+.1,y+.12,f'{po} of 13 asked to wait',va='center',fontsize=8.5,color=MOLE if po else EAGLE)
 ax.set_xlim(-4.3,6.6); ax.set_ylim(-2.2,.45); ax.set_aspect('equal'); ax.axis('off'); save(fig,'fig_pause')
+
+# the mirror behind us: histories, a model made from the recorded ones, the present meeting, forms not yet made
+fig,ax=plt.subplots(figsize=(7.0,3.0))
+ax.add_patch(Polygon([[0,0],[-5,2.1],[-5,-2.1]],fc=SAND,ec='none',zorder=1))
+ax.add_patch(Polygon([[0,0],[4.2,1.75],[4.2,-1.75]],fc='white',ec=FAINT,ls=(0,(3,3)),lw=.8,zorder=1))
+t=np.linspace(-5,0,200); u=(t+5)/5
+rec=[(1.35,EAGLE,.9),(.85,INK,1.7),(.25,GOLD,1.1),(-.55,EAGLE,2.3),(-1.15,INK,.6)]
+unrec=[(1.95,MOLE,1.4),(-1.75,MOLE,2.0)]
+for y0,c,ph in rec: ax.plot(t,y0*(1-u)**1.25+.10*np.sin(5*u+ph)*(1-u),color=c,lw=1.3,zorder=3)
+for y0,c,ph in unrec: ax.plot(t,y0*(1-u)**1.25+.10*np.sin(5*u+ph)*(1-u),color=c,lw=1.3,ls=(0,(4,2)),zorder=3)
+xm=-1.9; ax.add_patch(Rectangle((xm-.05,-.47),.10,.94,fc=INK,ec='none',zorder=4))
+ax.text(xm,-.92,'the mirror',ha='center',va='top',fontsize=9.5,fontweight='bold'); ax.text(xm,-1.20,'a model made from what was\nwritten down, up to a date',ha='center',va='top',fontsize=8)
+for a in (.35,.0,-.35): ax.annotate('',xy=(-.12,a*.12),xytext=(xm+.08,a),arrowprops=dict(arrowstyle='-',color=FAINT,lw=.7,ls=(0,(1,2))))
+ax.plot([0],[0],'o',color=GOLD,ms=8,zorder=6); ax.text(0,.30,'the meeting',ha='center',fontsize=9.5,fontweight='bold'); ax.text(0,-.28,'all we can act with',ha='center',va='top',fontsize=8)
+for ang in (-.30,-.1,.12,.33):
+    xx=np.linspace(.15,3.9,50); ax.plot(xx,ang*xx+.05*np.sin(3*xx+ang*9),color=FAINT,lw=.9,ls=(0,(1,2)),zorder=2)
+ax.text(2.9,1.42,'forms not yet made',ha='center',fontsize=9,color=INK,style='italic')
+ax.text(-4.95,2.28,'histories',fontsize=9.5,fontweight='bold'); ax.text(-3.2,1.78,'lived and never recorded',color=MOLE,fontsize=8); ax.text(-4.3,-.02,'recorded',color=EAGLE,fontsize=8)
+ax.annotate('',xy=(4.2,-2.25),xytext=(-5,-2.25),arrowprops=dict(arrowstyle='-|>',color=INK,lw=.8)); ax.text(-4.95,-2.52,'past',fontsize=8.5); ax.text(4.2,-2.52,'future',ha='right',fontsize=8.5); ax.text(0,-2.52,'now',ha='center',fontsize=8.5)
+ax.set_xlim(-5.2,4.4); ax.set_ylim(-2.7,2.5); ax.axis('off'); save(fig,'fig_mirror')
