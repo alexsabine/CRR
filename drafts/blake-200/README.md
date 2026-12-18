@@ -6,3 +6,10 @@ Single first-person essay with Blake as the spine. Supersedes `../journey-to-b/`
 - `figures.py` — all drawn figures (`figs/`). `figs/sandtray_photo.jpg` is the author's photograph.
 
 Open items: confirm photo credit; Erdman reading of the plate 10 proverb (Improvement / Improvent); Haraway 1988 wording against the article; Kalff page; add model versions and repository URL.
+
+## Update, 18 December 2026
+
+- `figures3d.py` draws the four-stage tray (`figs/fig_tray3d`) and the A-to-B thread diagram (`figs/fig_surplus`).
+- `code/reproduce.py` recomputes every number in the essay that is not quoted from another publication (standard library, fixed seeds). Its output is `code/results.json`; two runs give the same SHA-256. It is printed in Appendix B.
+- A copy of the script, its data and output is in `/eagle-mole/` at the root of this repository and of the honami repository, for the two links in Appendix B. The links work once this branch is merged to the published branch.
+- Appendix A lists what the technical note covers that the essay leaves out; items not marked with an asterisk are quoted from the note and not recomputed.
