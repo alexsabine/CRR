@@ -115,29 +115,33 @@ ax.set_xlim(-.3,2*GX-.2); ax.set_ylim(-GY-1.4,5.0); ax.set_aspect('equal'); ax.a
 fig.savefig('figs/fig_tray3d.pdf',bbox_inches='tight'); fig.savefig('figs/fig_tray3d.png',dpi=170,bbox_inches='tight'); plt.close(fig)
 
 # ---------- A to B: travel, direct distance and Surplus as a thread along each ruler ----------
-fig,ax=plt.subplots(figsize=(7.0,2.9))
-def ruler(y,lo,hi,label,col):
-    ax.plot([lo-.25,hi+.25],[y,y],color=INK,lw=1.0,zorder=1)
-    for v in range(lo,hi+1): ax.plot([v,v],[y-.07,y+.07],color=INK,lw=1.0); ax.text(v,y-.30,str(v),ha='center',fontsize=9)
-    ax.text(hi+.55,y,label,color=col,fontsize=10.5,fontweight='bold',va='center',ha='left')
-# the Mole's ruler: start at 1, up to 2, back to 1, down to 0
-yM=1.9; ruler(yM,0,3,"the Mole's count",MOLE)
-ax.plot([1,2],[yM+.38,yM+.38],color=GOLD,lw=2.6,solid_capstyle='round',zorder=3)
-th=np.linspace(-np.pi/2,np.pi/2,40)
-ax.plot(2+.13*np.cos(th),yM+.51+.13*np.sin(th),color=GOLD,lw=2.6,zorder=3)
-ax.plot([2,1],[yM+.64,yM+.64],color=GOLD,lw=2.6,solid_capstyle='round',zorder=3)
-ax.plot([1,0],[yM+.64,yM+.64],color=MOLE,lw=2.6,solid_capstyle='round',zorder=3)
-ax.add_patch(FancyArrowPatch((.25,yM+.64),(0,yM+.64),arrowstyle='-|>',color=MOLE,lw=0,mutation_scale=14,zorder=4))
-ax.plot([1],[yM+.38],'o',color=INK,ms=6,zorder=5); ax.text(1,yM+.14,'A',ha='center',fontsize=10,fontweight='bold')
-ax.plot([0],[yM+.64],'o',color=INK,ms=6,zorder=5); ax.text(-.22,yM+.64,'B',ha='center',va='center',fontsize=10,fontweight='bold')
-ax.text(2.28,yM+.51,'Surplus = 2  (one step out, one step back)\ntravelled 3  =  direct 1  +  Surplus 2',color=GOLD,fontsize=9.5,va='center',ha='left')
-ax.text(.5,yM+.80,'direct distance = 1',color=MOLE,fontsize=9,ha='center')
+# Each ruler is drawn with its count falling from left to right, so that A is on the left and B (count 0) on the right.
+fig,ax=plt.subplots(figsize=(7.0,3.0))
+X=lambda v:3-v
+def ruler(y,label,col):
+    ax.plot([-.25,3.25],[y,y],color=INK,lw=1.0,zorder=1)
+    for v in range(4): ax.plot([X(v),X(v)],[y-.07,y+.07],color=INK,lw=1.0); ax.text(X(v),y-.30,str(v),ha='center',fontsize=9)
+    ax.text(-.45,y,label,color=col,fontsize=10.5,fontweight='bold',va='center',ha='right')
+def dot(x,y,t,dy):
+    ax.plot([x],[y],'o',color=INK,ms=6,zorder=5); ax.text(x,y+dy,t,ha='center',va='center',fontsize=10,fontweight='bold')
+# the Mole's ruler: start at 1, out to 2 (away from B), back to 1, on to 0
+yM=1.95; ruler(yM,"the Mole's count",MOLE); lo,hi=yM+.38,yM+.64
+th=np.linspace(np.pi/2,3*np.pi/2,40)
+ax.plot([X(1),X(2)],[lo,lo],color=GOLD,lw=2.6,solid_capstyle='round',zorder=3)
+ax.plot(X(2)+.13*np.cos(th),(lo+hi)/2+.13*np.sin(th),color=GOLD,lw=2.6,zorder=3)
+ax.plot([X(2),X(1)],[hi,hi],color=GOLD,lw=2.6,solid_capstyle='round',zorder=3)
+ax.plot([X(1),X(0)-.2],[hi,hi],color=MOLE,lw=2.6,solid_capstyle='round',zorder=3)
+ax.add_patch(FancyArrowPatch((X(0)-.3,hi),(X(0)-.02,hi),arrowstyle='-|>',color=MOLE,lw=0,mutation_scale=14,zorder=4))
+dot(X(1),lo,'A',-.17); dot(X(0),hi,'B',.0); ax.texts[-1].set_position((X(0)+.2,hi))
+ax.text(X(2)-.25,(lo+hi)/2,'Surplus = 2\none step out,\none step back',color=GOLD,fontsize=9,va='center',ha='right')
+ax.text((X(1)+X(0))/2,hi+.14,'direct distance = 1',color=MOLE,fontsize=9,ha='center')
+ax.text(3.55,yM-.02,'travelled 3\n= direct 1 + Surplus 2',color=INK,fontsize=9,va='center',ha='left')
 # the Eagle's ruler: 3, 2, 1, 0
-yE=.45; ruler(yE,0,3,"the Eagle's count",EAGLE)
-ax.plot([3,0],[yE+.38,yE+.38],color=EAGLE,lw=2.6,solid_capstyle='round',zorder=3)
-ax.add_patch(FancyArrowPatch((.25,yE+.38),(0,yE+.38),arrowstyle='-|>',color=EAGLE,lw=0,mutation_scale=14,zorder=4))
-ax.plot([3],[yE+.38],'o',color=INK,ms=6,zorder=5); ax.text(3,yE+.56,'A',ha='center',fontsize=10,fontweight='bold')
-ax.plot([0],[yE+.38],'o',color=INK,ms=6,zorder=5); ax.text(-.22,yE+.38,'B',ha='center',va='center',fontsize=10,fontweight='bold')
-ax.text(1.5,yE+.54,'direct distance = 3,  Surplus = 0',color=EAGLE,fontsize=9,ha='center')
-ax.set_xlim(-.6,5.6); ax.set_ylim(0,3.0); ax.axis('off')
+yE=.45; ruler(yE,"the Eagle's count",EAGLE); y=yE+.38
+ax.plot([X(3),X(0)-.2],[y,y],color=EAGLE,lw=2.6,solid_capstyle='round',zorder=3)
+ax.add_patch(FancyArrowPatch((X(0)-.3,y),(X(0)-.02,y),arrowstyle='-|>',color=EAGLE,lw=0,mutation_scale=14,zorder=4))
+dot(X(3),y,'A',.18); dot(X(0),y,'B',.0); ax.texts[-1].set_position((X(0)+.2,y))
+ax.text(1.5,y+.14,'direct distance = 3',color=EAGLE,fontsize=9,ha='center')
+ax.text(3.55,yE-.02,'travelled 3\n= direct 3 + Surplus 0',color=INK,fontsize=9,va='center',ha='left')
+ax.set_xlim(-2.2,5.4); ax.set_ylim(-.05,2.95); ax.axis('off')
 fig.savefig('figs/fig_surplus.pdf',bbox_inches='tight'); fig.savefig('figs/fig_surplus.png',dpi=170,bbox_inches='tight'); plt.close(fig)
