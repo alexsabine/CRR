@@ -20,3 +20,10 @@ Open items: confirm photo credit; Erdman reading of the plate 10 proverb (Improv
 - Figure 2 (`figs/fig_trayfilm`) is built from four screenshots of that page: `FRAMES=<folder with f1..f4.png> python3 figures3d.py`. `fig_tray3d` is the earlier drawn schematic, kept but no longer used.
 - `reproduce.py` now checks the three rulers on every line of up to eight children (158,323 moves); the output hash changed accordingly.
 - Not recomputed here, quoted from the technical note: "fewer than 1% of backward steps beside a stuck cell", the 97.5% / 85% carried-history figures, and the run-length figures in Appendix A.
+
+## Update 3, 18 December 2026
+
+- Final section is now the Conclusion ("Every thing that lives is Holy"); the Limits paragraph is folded into it. Section epigraphs name Blake and the work.
+- Appendix A is now code only: `code/reproduce.py` and five scripts from the technical note's archive (`code/original/`, printed unchanged). The former list of technical-note points was removed after its three useful items were moved into the main text.
+- Appendix B (`appendix_b.tex`) typesets the CRR commitments and mathematics from the Phoenix record `CORE/MATHEMATICS.md`, with its status labels. That source file was read, not changed.
+- The technical note PDF and the essay PDF are copied into `/eagle-mole/` so that reference [15] resolves once the branch is merged.

@@ -116,34 +116,41 @@ fig.savefig('figs/fig_tray3d.pdf',bbox_inches='tight'); fig.savefig('figs/fig_tr
 
 # ---------- A to B: travel, direct distance and Surplus as a thread along each ruler ----------
 # Each ruler is drawn with its count falling from left to right, so that A is on the left and B (count 0) on the right.
-fig,ax=plt.subplots(figsize=(7.0,3.0))
+# Small numbered beads on a thread show where the count stands after move 1, 2 and 3.
+fig,ax=plt.subplots(figsize=(7.0,3.5))
 X=lambda v:3-v
-def ruler(y,label,col):
-    ax.plot([-.25,3.25],[y,y],color=INK,lw=1.0,zorder=1)
-    for v in range(4): ax.plot([X(v),X(v)],[y-.07,y+.07],color=INK,lw=1.0); ax.text(X(v),y-.30,str(v),ha='center',fontsize=9)
-    ax.text(-.45,y,label,color=col,fontsize=10.5,fontweight='bold',va='center',ha='right')
-def dot(x,y,t,dy):
-    ax.plot([x],[y],'o',color=INK,ms=6,zorder=5); ax.text(x,y+dy,t,ha='center',va='center',fontsize=10,fontweight='bold')
-# the Mole's ruler: start at 1, out to 2 (away from B), back to 1, on to 0
-yM=1.95; ruler(yM,"the Mole's count",MOLE); lo,hi=yM+.38,yM+.64
+def ruler(y,vmax,label,sub,col):
+    ax.plot([X(vmax)-.25,3.25],[y,y],color=INK,lw=1.0,zorder=1)
+    for v in range(vmax+1): ax.plot([X(v),X(v)],[y-.07,y+.07],color=INK,lw=1.0); ax.text(X(v),y-.28,str(v),ha='center',fontsize=9)
+    ax.text(-.55,y+.07,label,color=col,fontsize=10.5,fontweight='bold',va='center',ha='right')
+    ax.text(-.55,y-.2,sub,color=INK,fontsize=8,va='center',ha='right')
+def end(x,y,t,dx,dy):
+    ax.plot([x],[y],'o',color=INK,ms=7,zorder=5); ax.text(x+dx,y+dy,t,ha='center',va='center',fontsize=9.5,fontweight='bold')
+def bead(x,y,k,col):
+    ax.plot([x],[y],'o',color='white',mec=col,mew=1.3,ms=11,zorder=6); ax.text(x,y-.005,str(k),ha='center',va='center',fontsize=7.5,color=col,fontweight='bold',zorder=7)
+# the Mole: starts at 1, out to 2 (away from B), back to 1, on to 0
+yM=2.25; ruler(yM,2,"the Mole's count","neighbours out of order",MOLE); lo,hi=yM+.42,yM+.74
 th=np.linspace(np.pi/2,3*np.pi/2,40)
 ax.plot([X(1),X(2)],[lo,lo],color=GOLD,lw=2.6,solid_capstyle='round',zorder=3)
-ax.plot(X(2)+.13*np.cos(th),(lo+hi)/2+.13*np.sin(th),color=GOLD,lw=2.6,zorder=3)
+ax.plot(X(2)+.16*np.cos(th),(lo+hi)/2+.16*np.sin(th),color=GOLD,lw=2.6,zorder=3)
 ax.plot([X(2),X(1)],[hi,hi],color=GOLD,lw=2.6,solid_capstyle='round',zorder=3)
-ax.plot([X(1),X(0)-.2],[hi,hi],color=MOLE,lw=2.6,solid_capstyle='round',zorder=3)
-ax.add_patch(FancyArrowPatch((X(0)-.3,hi),(X(0)-.02,hi),arrowstyle='-|>',color=MOLE,lw=0,mutation_scale=14,zorder=4))
-dot(X(1),lo,'A',-.17); dot(X(0),hi,'B',.0); ax.texts[-1].set_position((X(0)+.2,hi))
-ax.text(X(2)-.25,(lo+hi)/2,'Surplus = 2\none step out,\none step back',color=GOLD,fontsize=9,va='center',ha='right')
-ax.text((X(1)+X(0))/2,hi+.14,'direct distance = 1',color=MOLE,fontsize=9,ha='center')
-ax.text(3.55,yM-.02,'travelled 3\n= direct 1 + Surplus 2',color=INK,fontsize=9,va='center',ha='left')
-# the Eagle's ruler: 3, 2, 1, 0
-yE=.45; ruler(yE,"the Eagle's count",EAGLE); y=yE+.38
-ax.plot([X(3),X(0)-.2],[y,y],color=EAGLE,lw=2.6,solid_capstyle='round',zorder=3)
-ax.add_patch(FancyArrowPatch((X(0)-.3,y),(X(0)-.02,y),arrowstyle='-|>',color=EAGLE,lw=0,mutation_scale=14,zorder=4))
-dot(X(3),y,'A',.18); dot(X(0),y,'B',.0); ax.texts[-1].set_position((X(0)+.2,y))
-ax.text(1.5,y+.14,'direct distance = 3',color=EAGLE,fontsize=9,ha='center')
-ax.text(3.55,yE-.02,'travelled 3\n= direct 3 + Surplus 0',color=INK,fontsize=9,va='center',ha='left')
-ax.set_xlim(-2.2,5.4); ax.set_ylim(-.05,2.95); ax.axis('off')
+ax.plot([X(1),X(0)-.22],[hi,hi],color=MOLE,lw=2.6,solid_capstyle='round',zorder=3)
+ax.add_patch(FancyArrowPatch((X(0)-.34,hi),(X(0)-.06,hi),arrowstyle='-|>',color=MOLE,lw=0,mutation_scale=14,zorder=4))
+end(X(1),lo,'A  (starts at 1)',.0,-.2); end(X(0),hi,'B',.2,0)
+bead(X(2)-.16,(lo+hi)/2,1,GOLD); bead(X(1),hi,2,GOLD)
+ax.text(X(2)-.42,(lo+hi)/2,'Surplus = 2\none step out,\none step back',color=GOLD,fontsize=9,va='center',ha='right')
+ax.text((X(1)+X(0))/2,hi+.15,'direct distance = 1',color=MOLE,fontsize=9,ha='center')
+ax.text(3.6,yM+.2,'travelled 3\n= direct 1 + Surplus 2',color=INK,fontsize=9,va='center',ha='left')
+# the Eagle: 3, 2, 1, 0
+yE=.62; ruler(yE,3,"the Eagle's count","all pairs out of order",EAGLE); y=yE+.42
+ax.plot([X(3),X(0)-.22],[y,y],color=EAGLE,lw=2.6,solid_capstyle='round',zorder=3)
+ax.add_patch(FancyArrowPatch((X(0)-.34,y),(X(0)-.06,y),arrowstyle='-|>',color=EAGLE,lw=0,mutation_scale=14,zorder=4))
+end(X(3),y,'A  (starts at 3)',.0,.22); end(X(0),y,'B',.2,0)
+bead(X(2),y,1,EAGLE); bead(X(1),y,2,EAGLE)
+ax.text(2.0,y+.17,'direct distance = 3',color=EAGLE,fontsize=9,ha='center')
+ax.text(3.6,yE+.2,'travelled 3\n= direct 3 + Surplus 0',color=INK,fontsize=9,va='center',ha='left')
+ax.text(1.5,-.02,'Same four children, same three moves.  1  2  = where the count stands after the first and second move;  the third move reaches B.',fontsize=7.8,ha='center',va='center',color=INK)
+ax.set_xlim(-2.5,5.5); ax.set_ylim(-.2,3.35); ax.axis('off')
 fig.savefig('figs/fig_surplus.pdf',bbox_inches='tight'); fig.savefig('figs/fig_surplus.png',dpi=170,bbox_inches='tight'); plt.close(fig)
 
 # ---------- the four stages as frames from the sandtray simulation (eagle-mole/index.html?film=1) ----------
