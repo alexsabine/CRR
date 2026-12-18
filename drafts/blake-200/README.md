@@ -27,3 +27,9 @@ Open items: confirm photo credit; Erdman reading of the plate 10 proverb (Improv
 - Appendix A is now code only: `code/reproduce.py` and five scripts from the technical note's archive (`code/original/`, printed unchanged). The former list of technical-note points was removed after its three useful items were moved into the main text.
 - Appendix B (`appendix_b.tex`) typesets the CRR commitments and mathematics from the Phoenix record `CORE/MATHEMATICS.md`, with its status labels. That source file was read, not changed.
 - The technical note PDF and the essay PDF are copied into `/eagle-mole/` so that reference [15] resolves once the branch is merged.
+
+## Update 4, 18 December 2026
+
+- The mathematics appendix is gone from the essay. `MATHEMATICS.md` (an unchanged copy of the Phoenix record) now sits only inside `/eagle-mole/eagle_mole_materials.zip` and in the `anc/` folder of the arXiv package.
+- The appendix prints `reproduce.py` only; the October study's scripts and protocol are in the archive.
+- `./make_arxiv.sh` builds `arxiv_submission.tar.gz` (TeX source, used figures, `anc/`). It was tested by compiling from the unpacked package alone.
