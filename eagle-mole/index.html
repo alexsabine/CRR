@@ -1,22 +1,289 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The Eagle, the Mole and the Journey to B: code</title>
-<style>body{font-family:Palatino,Georgia,serif;background:#f8f2e2;color:#1b2230;max-width:42rem;margin:3rem auto;padding:0 1.2rem;line-height:1.55}
-a{color:#1f6f6b}code{background:#f1e6cc;padding:.1em .3em;border-radius:3px;font-size:.9em;word-break:break-all}h1{font-size:1.5rem}small{color:#c2573a;letter-spacing:.06em}</style></head>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Eagle, the Mole and the Journey to B: a sandtray</title>
+<meta name="description" content="A sandtray simulation of the two rulers in a self-sorting line: the Eagle counts every pair, the Mole counts only neighbours.">
+<style>
+:root{--ink:#1b2230;--sand:#f8f2e2;--sand2:#f1e6cc;--eagle:#1f6f6b;--mole:#c2573a;--gold:#b98a2e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--sand);color:var(--ink);font-family:Palatino,"Palatino Linotype","Book Antiqua",Georgia,serif}
+#app{display:grid;grid-template-columns:330px 1fr;height:100vh}
+#side{overflow:auto;padding:18px 18px 28px;border-right:1px solid #e2d5b4;background:linear-gradient(#fbf6e9,#f4ead2)}
+#stage{position:relative;min-height:0;background:radial-gradient(ellipse at 50% 30%,#fffaf0 0%,#f3e8cf 60%,#e7d8b6 100%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+small.k{color:var(--mole);letter-spacing:.08em;font-size:.72rem}
+h1{font-size:1.28rem;line-height:1.2;margin:.2rem 0 .3rem}
+p{line-height:1.45;margin:.5rem 0;font-size:.93rem}
+.motto{font-style:italic;color:var(--gold);font-size:.88rem;margin:.2rem 0 .8rem}
+h2{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--eagle);margin:1.1rem 0 .35rem;font-weight:normal}
+.tests{display:grid;gap:5px}
+button{font:inherit;color:var(--ink);background:#fffaf0;border:1px solid #d9c9a3;border-radius:7px;padding:6px 9px;cursor:pointer;text-align:left;font-size:.9rem}
+button:hover{border-color:var(--gold)}
+button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+button b{color:var(--gold);margin-right:.35em}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:.35rem 0}
+.row button{text-align:center}
+label{font-size:.9rem;display:flex;gap:.45em;align-items:center;cursor:pointer}
+select,input[type=range]{font:inherit;accent-color:var(--gold)}
+select{background:#fffaf0;border:1px solid #d9c9a3;border-radius:7px;padding:5px 6px;font-size:.9rem;max-width:100%}
+#say{background:var(--sand2);border-left:3px solid var(--gold);padding:8px 11px;border-radius:0 7px 7px 0;font-size:.92rem;line-height:1.45;margin:.5rem 0}
+#hud{position:absolute;left:14px;right:14px;top:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.card{background:rgba(255,250,240,.9);border:1px solid #e2d5b4;border-radius:9px;padding:6px 11px;min-width:86px;box-shadow:0 1px 5px rgba(60,40,10,.08)}
+.card i{display:block;font-style:normal;font-size:.68rem;letter-spacing:.07em;text-transform:uppercase;opacity:.75}
+.card span{font-size:1.45rem;font-weight:bold;line-height:1.1}
+.card.e span,.card.e i{color:var(--eagle)}.card.m span,.card.m i{color:var(--mole)}.card.g span,.card.g i{color:var(--gold)}
+#line{position:absolute;right:14px;top:12px;font-size:1.05rem;letter-spacing:.2em;background:rgba(255,250,240,.9);border:1px solid #e2d5b4;border-radius:9px;padding:9px 12px;display:none}
+#chartwrap{position:absolute;left:14px;right:14px;bottom:12px;height:168px;background:rgba(255,250,240,.92);border:1px solid #e2d5b4;border-radius:10px;padding:6px 8px;box-shadow:0 1px 6px rgba(60,40,10,.08)}
+#chart{width:100%;height:100%;display:block}
+#banner{position:absolute;left:50%;top:21%;transform:translate(-50%,-50%);background:rgba(27,34,48,.93);color:#fff;padding:12px 20px;border-radius:10px;font-size:1.1rem;display:none;text-align:center;max-width:80%}
+table{border-collapse:collapse;font-size:.86rem;width:100%;margin-top:.4rem}
+td,th{padding:3px 5px;border-bottom:1px solid #e2d5b4;text-align:right}td:first-child,th:first-child{text-align:left}
+footer{margin-top:1.2rem;font-size:.8rem;line-height:1.5;opacity:.9}
+a{color:var(--eagle)}
+code{background:var(--sand2);padding:.05em .3em;border-radius:3px;font-size:.82em;word-break:break-all}
+@media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:62vh auto;height:auto}#stage{order:-1;height:62vh}#side{border-right:0}#chartwrap{height:112px}#hud{gap:5px;left:8px;right:8px;top:8px}.card{min-width:0;padding:3px 7px}.card i{font-size:.56rem}.card span{font-size:1.05rem}}
+</style>
+</head>
 <body>
-<small>ALEXANDER SABINE</small>
-<h1>The Eagle, the Mole and the Journey to B</h1>
-<p>Code and records for the essay (Appendix B). One script recomputes every number in the essay that is not quoted from another publication. It uses only the Python standard library and fixed seeds.</p>
-<ul>
-<li><a href="reproduce.py">reproduce.py</a>, the script</li>
-<li><a href="results.json">results.json</a>, its output</li>
-<li>Input records of the October 2026 study (per-run summaries):
-<a href="data/raw_cv_immovable.json">cell-view, stuck</a>,
-<a href="data/raw_cl_immovable.json">ordinary sort, stuck</a>,
-<a href="data/raw_cv_movable.json">cell-view, as published</a>,
-<a href="data/raw_cl_movable.json">ordinary sort, as published</a></li>
-</ul>
-<p>To run: download the script and the <code>data</code> folder, then <code>python3 reproduce.py</code>. It writes <code>results.json</code> and prints its SHA-256, which should be</p>
-<p><code>6f2e2f6d9dcf9e2822383f081d42c5447e34eed7080c5afb26d73e265d23b662</code></p>
-<p>Run it twice; the two hashes must be equal.</p>
-</body></html>
+<div id="app">
+<aside id="side">
+  <small class="k">ALEXANDER SABINE &nbsp;/&nbsp; ESSAY FOR BLAKE 200</small>
+  <h1>The Eagle, the Mole and the Journey to B</h1>
+  <div class="motto">Does the Eagle know what is in the pit?<br>Or wilt thou go ask the Mole</div>
+  <p>Children line up by height in a tray of sand. Two neighbours may change places only when the taller one stands on the left. <b style="color:var(--eagle)">The Eagle</b> hovers above and counts every pair out of order. <b style="color:var(--mole)">The Mole</b> works in the sand and counts only neighbours out of order.</p>
+
+  <h2>Seven things to try</h2>
+  <div class="tests" id="tests"></div>
+  <div id="say"></div>
+
+  <h2>Who chooses the next move</h2>
+  <div class="row">
+    <select id="mode">
+      <option value="hand">I choose (click a gold ring)</option>
+      <option value="random">Chance</option>
+      <option value="fall">Prefers a fall in the Mole's count</option>
+      <option value="rise">Prefers a rise in the Mole's count</option>
+    </select>
+  </div>
+  <div class="row">
+    <button id="play">Play</button><button id="step">One move</button><button id="reset">Start again</button>
+  </div>
+  <label><input type="checkbox" id="never"> Rule: never let the Mole's count get worse</label>
+  <label><input type="checkbox" id="stop" checked> Stop-frame motion</label>
+  <div class="row" id="wrow" style="display:none"><label>A ruler that sees <b id="wv">1</b> place(s) <input type="range" id="w" min="1" max="7" value="1"></label></div>
+  <div id="extra"></div>
+
+  <footer>
+    <b>What the numbers mean.</b> <i>Surplus</i> is the distance a count travels beyond the direct line from start to finish. The <i>published score</i> is the delayed-gratification index of Zhang, Goldstein and Levin (2025): each rise in the Mole's count is paired with the fall that follows, and (fall &minus; rise) / rise is averaged.<br><br>
+    <b>Code and records</b> (Appendix B of the essay): <a href="reproduce.py">reproduce.py</a>, <a href="results.json">results.json</a>, study records
+    <a href="data/raw_cv_immovable.json">1</a> <a href="data/raw_cl_immovable.json">2</a> <a href="data/raw_cv_movable.json">3</a> <a href="data/raw_cl_movable.json">4</a>. Run <code>python3 reproduce.py</code>; the SHA-256 of its output should be <code>4b28311b9684ea540969e7701bd79f899a4bb34e7264b1fe646265bd522064f5</code>.<br>
+    <span id="checks"></span>
+  </footer>
+</aside>
+<main id="stage">
+  <canvas id="gl"></canvas>
+  <div id="hud">
+    <div class="card e"><i>Eagle's count</i><span id="cE">0</span></div>
+    <div class="card m"><i>Mole's count</i><span id="cM">0</span></div>
+    <div class="card"><i>Moves</i><span id="cN">0</span></div>
+    <div class="card e"><i>Eagle's Surplus</i><span id="sE">0</span></div>
+    <div class="card m"><i>Mole's Surplus</i><span id="sM">0</span></div>
+    <div class="card g"><i>Published score</i><span id="sc">0</span></div>
+  </div>
+  <div id="banner"></div>
+  <div id="chartwrap"><canvas id="chart"></canvas></div>
+</main>
+</div>
+<script src="three.min.js"></script>
+<script>
+"use strict";
+/* ---------------------------------------------------------------- logic (mirrors reproduce.py) */
+const inv=a=>{let s=0;for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++)if(a[i]>a[j])s++;return s};
+const des=a=>{let s=0;for(let i=0;i+1<a.length;i++)if(a[i]>a[i+1])s++;return s};
+const win=(a,w)=>{let s=0;for(let i=0;i<a.length;i++)for(let j=i+1;j<=Math.min(a.length-1,i+w);j++)if(a[i]>a[j])s++;return s};
+const swapped=(a,i)=>{const b=a.slice();[b[i],b[i+1]]=[b[i+1],b[i]];return b};
+function legal(a,stuck){const out=[];for(let i=0;i+1<a.length;i++)if(a[i]>a[i+1]&&!stuck.has(i)&&!stuck.has(i+1))out.push({i,d:des(swapped(a,i))-des(a)});return out}
+const surplus=e=>{let c=0;for(let k=1;k<e.length;k++)c+=Math.abs(e[k]-e[k-1]);return c-Math.abs(e[e.length-1]-e[0])};
+const rises=e=>{let c=0;for(let k=1;k<e.length;k++)if(e[k]>e[k-1])c++;return c};
+function score(e){const runs=[];for(let k=1;k<e.length;k++){const d=e[k]-e[k-1];if(!d)continue;if(runs.length&&d*runs[runs.length-1]>0)runs[runs.length-1]+=d;else runs.push(d)}
+  const g=[];for(let k=0;k+1<runs.length;k++)if(runs[k]>0)g.push((-runs[k+1]-runs[k])/runs[k]);return g.length?g.reduce((x,y)=>x+y,0)/g.length:0}
+function rng(seed){let t=seed>>>0;return()=>{t+=0x6D2B79F5;let r=Math.imul(t^t>>>15,1|t);r^=r+Math.imul(r^r>>>7,61|r);return((r^r>>>14)>>>0)/4294967296}}
+function shuffled(n,seed){const r=rng(seed),a=[...Array(n)].map((_,i)=>i+1);for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function pick(opts,mode,r){if(mode==="fall"||mode==="rise"){const t=(mode==="fall"?Math.min:Math.max)(...opts.map(o=>o.d));opts=opts.filter(o=>o.d===t)}return opts[Math.floor(r()*opts.length)]}
+function runAll(a0,stuck,mode,never,seed){const r=rng(seed);let a=a0.slice();const e=[des(a)];for(;;){let o=legal(a,stuck);if(never)o=o.filter(x=>x.d<=0);if(!o.length)break;a=swapped(a,pick(o,mode,r).i);e.push(des(a))}
+  return{moves:e.length-1,rises:rises(e),score:score(e),surplus:surplus(e),sorted:inv(a)===0}}
+function census(n){ // how many starting lines can finish with no rise in the Mole's count
+  const memo=new Map();const ok=a=>{const k=a.join("");if(memo.has(k))return memo.get(k);const o=legal(a,new Set());let v=o.length===0;if(!v)for(const x of o)if(x.d<=0&&ok(swapped(a,x.i))){v=true;break}memo.set(k,v);return v};
+  let c=0,t=0;const p=[...Array(n)].map((_,i)=>i+1);(function perm(k){if(k===n){t++;if(ok(p))c++;return}for(let i=k;i<n;i++){[p[k],p[i]]=[p[i],p[k]];perm(k+1);[p[k],p[i]]=[p[i],p[k]]}})(0);return[c,t]}
+function routes(a0){const memo=new Map();const f=a=>{const k=a.join("");if(memo.has(k))return memo.get(k);const o=legal(a,new Set());let r=[0,0];if(!o.length)r=[1,1];else for(const x of o){const q=f(swapped(a,x.i));r=[r[0]+q[0],r[1]+(x.d<=0?q[1]:0)]}memo.set(k,r);return r};return f(a0)}
+function selfTest(){const walk=(a,ps)=>{const e=[a];for(const p of ps)e.push(swapped(e[e.length-1],p));return e};const eq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+  const four=walk([2,4,1,3],[1,2,0]),wall=[2,4,1,3,5,7,6],wr=walk(wall,[5,1,0,2]).map(des),wl=walk(wall,[1,5,0,2]).map(des);
+  const t=[["four children: Eagle 3,2,1,0",eq(four.map(inv),[3,2,1,0])],["four children: Mole 1,2,1,0",eq(four.map(des),[1,2,1,0])],
+   ["route I of 2 4 3 1: Mole 2,1,1,1,0",eq(walk([2,4,3,1],[1,2,1,0]).map(des),[2,1,1,1,0])],["route II of 2 4 3 1: Mole 2,1,2,1,0",eq(walk([2,4,3,1],[2,1,2,0]).map(des),[2,1,2,1,0])],
+   ["wall, right first: score 1, Surplus 2",score(wr)===1&&surplus(wr)===2],["wall, left first: score 2, Surplus 2",score(wl)===2&&surplus(wl)===2],
+   ["never worse, 4 children: 22 of 24 can finish",eq(census(4),[22,24])],["never worse, 6 children: 455 of 720",eq(census(6),[455,720])],
+   ["reversed line of 6: 292,864 routes, 2,320 with no rise",eq(routes([6,5,4,3,2,1]),[292864,2320])]];
+  return{passed:t.filter(x=>x[1]).length,total:t.length,tests:t}}
+
+/* ---------------------------------------------------------------- the seven tests */
+const TESTS=[
+ {name:"One move, two readings",a:[2,4,1,3],mode:"hand",auto:true,say:"Only one move is open: the tallest and the shortest change places. Watch the two counts. The Eagle's falls from 3 to 2. The Mole's rises from 1 to 2. The children did not choose this step over any other, so it cannot be a strategy."},
+ {name:"Two routes, one ending",a:[2,4,3,1],mode:"hand",say:"Two moves are open. Click either gold ring. One route never raises the Mole's count; the other raises it once. Both take four moves and end in the same line. A photograph of the ending cannot tell you which you walked."},
+ {name:"The wall",a:[2,4,1,3,5,7,6],stuck:[4],mode:"hand",say:"The grey figure is stuck, and nobody passes it. Try the right-hand move first, then start again and make a left-hand move first. The same four moves give a published score of 1 or 2. Nothing went round the wall. Two separate movements were joined in one record."},
+ {name:"Never worse",a:[2,4,1,3],mode:"hand",never:true,say:"The rule is switched on: never let the Mole's count get worse. The only move is forbidden, so the children cannot begin. Untick the rule to release them. Try it on a longer line with test 5."},
+ {name:"Three ways of choosing",a:shuffled(12,7),mode:"random",table:true,say:"Twelve children. Every route takes the same number of moves, because each move lowers the Eagle's count by exactly one. Yet the published score depends on who picks the order. Compare the three choosers on this same line below."},
+ {name:"How far must a ruler see?",a:shuffled(8,3),mode:"random",w:true,say:"The gold line is a ruler that counts pairs up to a chosen number of places apart. At 1 place it is the Mole's count; at 7 it is the Eagle's. Move the slider and press Play. For eight children the backward steps can appear only when the ruler sees fewer than four places."},
+ {name:"Stuck cells",a:shuffled(12,16),stuck:[3,8],mode:"random",say:"Two figures are stuck. They cut the line into three pieces that never exchange children. There is less work to do, and the line cannot be finished: nobody gets round a wall. In the full study of 100 cells, fewer than 1 in 100 backward steps happened beside a stuck cell."}
+];
+
+/* ---------------------------------------------------------------- state */
+const S={a:[],stuck:new Set(),e:[],m:[],g:[],mode:"hand",never:false,w:1,test:0,playing:false,seed:1,r:rng(1),anim:null,done:false,lastDelta:[]};
+const $=id=>document.getElementById(id);
+function load(k){const T=TESTS[k];S.test=k;S.a=T.a.slice();S.stuck=new Set(T.stuck||[]);S.mode=T.mode;S.never=!!T.never;S.w=1;S.playing=false;S.r=rng(1000+k);S.anim=null;
+  S.e=[inv(S.a)];S.m=[des(S.a)];S.g=[win(S.a,S.w)];S.pos=[null];S.done=false;
+  $("mode").value=S.mode;$("never").checked=S.never;$("say").textContent=T.say;$("wrow").style.display=T.w?"flex":"none";$("w").max=S.a.length-1;$("w").value=1;$("wv").textContent=1;
+  [...$("tests").children].forEach((b,i)=>b.classList.toggle("on",i===k));
+  $("extra").innerHTML=T.table?chooserTable():"";
+  build();refresh();if(T.auto)setTimeout(()=>{if(S.test===k&&S.e.length===1)S.playing=true},1400)}
+function chooserTable(){const rows=[["Prefers a fall","fall"],["Chance","random"],["Prefers a rise","rise"]].map(([n,m])=>{const r=runAll(S.a,S.stuck,m,false,77);return`<tr><td>${n}</td><td>${r.moves}</td><td>${r.rises}</td><td>${r.score.toFixed(3)}</td></tr>`}).join("");
+  return`<h2>The same line, three choosers</h2><table><tr><th>Choice</th><th>Moves</th><th>Backward steps</th><th>Score</th></tr>${rows}</table>`}
+function options(){let o=legal(S.a,S.stuck);const all=o.slice();if(S.never)o=o.filter(x=>x.d<=0);return{open:o,all}}
+function move(i){if(S.anim)return false;const{open}=options();const o=open.find(x=>x.i===i);if(!o)return false;S.anim={i,t:0,phase:"mole",from:mole.position.x};return true}
+function commit(i){S.a=swapped(S.a,i);S.e.push(inv(S.a));S.m.push(des(S.a));S.g.push(win(S.a,S.w));S.pos.push(i);refresh()}
+function auto(){const{open}=options();if(!open.length){S.playing=false;return}const o=S.mode==="hand"?open[0]:pick(open,S.mode,S.r);move(o.i)}
+function refresh(){const{open,all}=options();$("cE").textContent=S.e[S.e.length-1];$("cM").textContent=S.m[S.m.length-1];$("cN").textContent=S.e.length-1;$("sE").textContent=surplus(S.e);$("sM").textContent=surplus(S.m);$("sc").textContent=score(S.m).toFixed(2);
+  const b=$("banner");let msg="";if(!open.length){if(inv(S.a)===0)msg="";else if(all.length)msg="The children cannot "+(S.e.length>1?"go on":"begin")+".<br><small>Every open move would make the Mole's count worse.</small>";else if(S.stuck.size)msg="No move is left, and the line is not in order.<br><small>Nobody could pass the stuck figures.</small>"}
+  b.innerHTML=msg;b.style.display=msg?"block":"none";S.done=!open.length;S.sorted=inv(S.a)===0;marks();drawChart();$("play").textContent=S.playing?"Pause":"Play"}
+
+/* ---------------------------------------------------------------- scene */
+const canvas=$("gl"),renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(34,1,.1,200);
+const cam={az:.0,el:.54,dist:23,target:new THREE.Vector3(0,1.25,0)};
+function placeCam(){camera.position.set(cam.target.x+cam.dist*Math.sin(cam.az)*Math.cos(cam.el),cam.target.y+cam.dist*Math.sin(cam.el),cam.target.z+cam.dist*Math.cos(cam.az)*Math.cos(cam.el));camera.lookAt(cam.target)}
+scene.add(new THREE.HemisphereLight(0xfff6e0,0xb89a6a,.85));
+const sun=new THREE.DirectionalLight(0xfff1d6,2.3);sun.position.set(-7,13,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:1,far:40});sun.shadow.bias=-.0004;sun.shadow.radius=5;scene.add(sun);
+const fill=new THREE.DirectionalLight(0xcfe3ea,.45);fill.position.set(8,6,-6);scene.add(fill);
+
+function tex(w,h,draw,rep){const c=document.createElement("canvas");c.width=w;c.height=h;draw(c.getContext("2d"),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;if(rep)t.repeat.set(rep[0],rep[1]);t.anisotropy=8;return t}
+const R0=rng(42);
+const woodTex=tex(512,512,(g,w,h)=>{g.fillStyle="#b9824a";g.fillRect(0,0,w,h);for(let i=0;i<260;i++){const y=R0()*h;g.strokeStyle=`rgba(${70+R0()*60|0},${40+R0()*35|0},${15+R0()*20|0},${.05+R0()*.16})`;g.lineWidth=.6+R0()*2.4;g.beginPath();g.moveTo(0,y);for(let x=0;x<=w;x+=32)g.lineTo(x,y+Math.sin(x*.012+i)*5+R0()*2);g.stroke()}
+  for(let i=0;i<5;i++){const x=R0()*w,y=R0()*h;const gr=g.createRadialGradient(x,y,1,x,y,16);gr.addColorStop(0,"rgba(70,40,15,.55)");gr.addColorStop(1,"rgba(70,40,15,0)");g.fillStyle=gr;g.fillRect(x-18,y-18,36,36)}},[2,1]);
+const sandTex=tex(512,512,(g,w,h)=>{g.fillStyle="#ead8ae";g.fillRect(0,0,w,h);for(let i=0;i<26000;i++){const v=R0();g.fillStyle=v<.5?`rgba(255,247,225,${.25+R0()*.35})`:`rgba(150,118,70,${.1+R0()*.25})`;g.fillRect(R0()*w,R0()*h,1+R0()*1.2,1+R0()*1.2)}},[5,3]);
+const M={wood:new THREE.MeshStandardMaterial({map:woodTex,roughness:.62,metalness:0}),sand:new THREE.MeshStandardMaterial({map:sandTex,roughness:1,color:0xfff4dc}),
+ ink:new THREE.MeshPhysicalMaterial({color:0x1b2638,roughness:.42,clearcoat:.55,clearcoatRoughness:.35}),head:new THREE.MeshStandardMaterial({color:0xe9c79a,roughness:.55}),
+ stone:new THREE.MeshStandardMaterial({color:0x8a857c,roughness:.95}),stoneHead:new THREE.MeshStandardMaterial({color:0xa39d92,roughness:.95}),
+ teal:new THREE.MeshStandardMaterial({color:0x1f8f88,emissive:0x0d4b47,emissiveIntensity:.7,roughness:.4}),mark:new THREE.MeshStandardMaterial({color:0xc2573a,roughness:.7}),
+ gold:new THREE.MeshStandardMaterial({color:0xd2a236,emissive:0x6b4c0a,emissiveIntensity:.5,roughness:.35,metalness:.4}),red:new THREE.MeshStandardMaterial({color:0x9c8f7c,roughness:.9}),
+ mound:new THREE.MeshStandardMaterial({color:0xd9c08c,roughness:1})};
+const TW=14,TD=7.4,RIM=.56,TH=.34;
+// table, tray and sand
+const table=new THREE.Mesh(new THREE.CircleGeometry(60,48),new THREE.ShadowMaterial({opacity:.22}));table.rotation.x=-Math.PI/2;table.position.y=-.36;table.receiveShadow=true;scene.add(table);
+function box(w,h,d,x,y,z,m){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);b.castShadow=b.receiveShadow=true;scene.add(b);return b}
+box(TW+2*TH,.3,TD+2*TH,0,-.21,0,M.wood);
+box(TW+2*TH,RIM+.06,TH,0,RIM/2-.03,-TD/2-TH/2,M.wood);box(TW+2*TH,RIM+.06,TH,0,RIM/2-.03,TD/2+TH/2,M.wood);box(TH,RIM+.06,TD,-TW/2-TH/2,RIM/2-.03,0,M.wood);box(TH,RIM+.06,TD,TW/2+TH/2,RIM/2-.03,0,M.wood);
+const sandG=new THREE.PlaneGeometry(TW,TD,140,74);{const p=sandG.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);p.setZ(i,.07*Math.sin(x*1.1+y*.6)+.05*Math.sin(x*2.7-y*1.9)+.035*Math.sin(y*4.3+x*.4)+.02*Math.sin(x*9+y*7))}sandG.computeVertexNormals()}
+const sand=new THREE.Mesh(sandG,M.sand);sand.rotation.x=-Math.PI/2;sand.position.y=.16;sand.receiveShadow=true;scene.add(sand);
+const SY=.2; // sand level
+
+// peg figures
+const figs=new THREE.Group(),sight=new THREE.Group(),marksG=new THREE.Group(),rings=new THREE.Group(),trail=new THREE.Group();scene.add(figs,sight,marksG,rings,trail);
+function label(n,stuck){const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");g.font="bold 84px Georgia";g.textAlign="center";g.textBaseline="middle";g.fillStyle=stuck?"#2a2620":"#fff";g.fillText(n,64,70);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false}));s.renderOrder=5;return s}
+let SP=1.6,SC=1;const xOf=i=>(i-(S.a.length-1)/2)*SP,hOf=v=>(.75+2.3*v/Math.max(S.a.length,4))*SC,ZP=-.35;
+function peg(v,stuck){const g=new THREE.Group(),h=hOf(v),r=.34*SC;
+  const pts=[[0,0],[r*1.02,0],[r*1.05,h*.08],[r*.9,h*.5],[r*.86,h*.86],[r*.6,h*.97],[r*.32,h],[0,h]].map(p=>new THREE.Vector2(p[0],p[1]));
+  const body=new THREE.Mesh(new THREE.LatheGeometry(pts,28),stuck?M.stone:M.ink);const head=new THREE.Mesh(new THREE.SphereGeometry(r*.82,24,18),stuck?M.stoneHead:M.head);head.position.y=h+r*.62;
+  body.castShadow=head.castShadow=true;body.receiveShadow=true;g.add(body,head);
+  if(stuck){const slab=new THREE.Mesh(new THREE.BoxGeometry(r*3,.16,r*3),M.stone);slab.position.y=.02;slab.castShadow=true;g.add(slab)}
+  const l=label(v,stuck);l.scale.setScalar(.72*SC);l.position.set(0,h*.5,0);g.add(l);g.userData={v,h,top:h+r*1.44};return g}
+function build(){for(const G of[figs,sight,marksG,rings,trail])while(G.children.length)G.remove(G.children[0]);
+  const n=S.a.length;SP=Math.min(1.95,(TW-2.2)/n);SC=Math.min(1,SP/1.55);
+  S.a.forEach((v,i)=>{const p=peg(v,S.stuck.has(i));p.position.set(xOf(i),SY,ZP);figs.add(p)});
+  mole.position.set(xOf(0)-.2,SY,1.7);mole.rotation.y=.75;mole.scale.setScalar(Math.max(.95,SC*1.3));eagle.userData.land=0;S.trailX=null}
+const figAt=i=>figs.children.find(f=>f.userData.v===S.a[i]);
+function arc(p,q,hgt){const c=new THREE.QuadraticBezierCurve3(p,new THREE.Vector3((p.x+q.x)/2,Math.max(p.y,q.y)+hgt,p.z),q);return new THREE.Mesh(new THREE.TubeGeometry(c,24,.045*Math.max(SC,.7),8),M.teal)}
+function marks(){for(const G of[sight,marksG,rings])while(G.children.length){const c=G.children[0];c.geometry&&c.geometry.dispose();G.remove(c)}
+  const n=S.a.length;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(S.a[i]>S.a[j]){const A=figAt(i),B=figAt(j);sight.add(arc(new THREE.Vector3(xOf(i),SY+A.userData.top,ZP),new THREE.Vector3(xOf(j),SY+B.userData.top,ZP),.55+.42*(j-i)*SP))}
+  for(let i=0;i+1<n;i++)if(S.a[i]>S.a[i+1]){const m=new THREE.Mesh(new THREE.ConeGeometry(.2*SC,.34*SC,4),M.mark);m.rotation.x=Math.PI;m.rotation.y=Math.PI/4;m.position.set((xOf(i)+xOf(i+1))/2,SY+.2*SC,.72);m.castShadow=true;marksG.add(m)}
+  const{open,all}=options();if(S.mode==="hand")for(const o of all){const ok=open.includes(o);const r=new THREE.Mesh(new THREE.TorusGeometry(.42*SC,.07*SC,10,36),ok?M.gold:M.red);r.rotation.x=-Math.PI/2;r.position.set((xOf(o.i)+xOf(o.i+1))/2,SY+.09,2.95);r.userData={i:o.i,ok};rings.add(r)}}
+
+// the Eagle
+const eagle=new THREE.Group();{
+  const brown=new THREE.MeshStandardMaterial({color:0x4a3322,roughness:.85}),brown2=new THREE.MeshStandardMaterial({color:0x6b4a2e,roughness:.85,side:THREE.DoubleSide}),dark=new THREE.MeshStandardMaterial({color:0x2e1f15,roughness:.85,side:THREE.DoubleSide}),
+   white=new THREE.MeshStandardMaterial({color:0xf6f1e6,roughness:.7,side:THREE.DoubleSide}),yel=new THREE.MeshStandardMaterial({color:0xe9b22a,roughness:.45}),blk=new THREE.MeshStandardMaterial({color:0x111111,roughness:.3});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(.5,28,20),brown);body.scale.set(.86,.74,1.55);
+  const neck=new THREE.Mesh(new THREE.SphereGeometry(.34,20,16),white);neck.position.set(0,.1,.62);neck.scale.set(1,.95,1.15);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.27,24,18),white);head.position.set(0,.2,.92);
+  const beak=new THREE.Mesh(new THREE.ConeGeometry(.1,.34,12),yel);beak.rotation.x=Math.PI/2+.45;beak.position.set(0,.14,1.2);
+  const hook=new THREE.Mesh(new THREE.ConeGeometry(.055,.16,10),yel);hook.rotation.x=Math.PI-.1;hook.position.set(0,.02,1.33);
+  const eyes=[-1,1].map(s=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),blk);e.position.set(.17*s,.27,1.06);return e});
+  const brow=[-1,1].map(s=>{const e=new THREE.Mesh(new THREE.BoxGeometry(.16,.035,.2),white);e.position.set(.17*s,.335,1.05);e.rotation.z=-.5*s;return e});
+  const tailS=new THREE.Shape();tailS.moveTo(-.16,0);tailS.lineTo(-.46,-.95);for(let k=0;k<=6;k++){const x=-.46+.92*k/6;tailS.quadraticCurveTo(x-.04,-1.12,x+.92/12,-.98)}tailS.lineTo(.16,0);
+  const tail=new THREE.Mesh(new THREE.ExtrudeGeometry(tailS,{depth:.04,bevelEnabled:false}),white);tail.geometry.rotateX(Math.PI/2);tail.position.set(0,.02,-.55);
+  function wingGeo(span,chord){const s=new THREE.Shape();s.moveTo(0,.28);s.bezierCurveTo(span*.35,.5,span*.8,.42,span,.1);const nF=9;for(let k=0;k<nF;k++){const x0=span*(1-k/nF),x1=span*(1-(k+1)/nF),y=-chord*(.35+.65*Math.sin(Math.PI*(k+1)/(nF+1.5)));s.quadraticCurveTo(x0-.02,y-.16,(x0+x1)/2,y);s.lineTo(x1,y+.12)}s.lineTo(0,-chord*.45);
+    const g=new THREE.ExtrudeGeometry(s,{depth:.05,bevelEnabled:false});g.rotateX(Math.PI/2);return g}
+  const wings=[-1,1].map(s=>{const w=new THREE.Group();const a=new THREE.Mesh(wingGeo(2.55,1.05),dark),b=new THREE.Mesh(wingGeo(1.7,.62),brown2);b.position.y=.03;a.castShadow=b.castShadow=true;w.add(a,b);w.scale.x=s;w.position.set(.3*s,.16,.12);return w});
+  const legs=[-1,1].map(s=>{const l=new THREE.Group();const sh=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.34,8),yel);sh.position.y=-.17;l.add(sh);for(let k=-1;k<=1;k++){const t=new THREE.Mesh(new THREE.ConeGeometry(.035,.22,6),yel);t.rotation.x=Math.PI/2;t.position.set(k*.07,-.34,.1);l.add(t)}l.position.set(.2*s,-.3,.05);return l});
+  for(const m of[body,neck,head,beak,hook,tail,...eyes,...brow])m.castShadow=true;
+  eagle.add(body,neck,head,beak,hook,tail,...eyes,...brow,...wings,...legs);eagle.userData={wings,legs,land:0};eagle.scale.setScalar(1.05);scene.add(eagle)}
+// the Mole
+const mole=new THREE.Group();{
+  const fur=new THREE.MeshPhysicalMaterial({color:0x3a302d,roughness:.9,sheen:1,sheenRoughness:.45,sheenColor:0x9a8880}),pink=new THREE.MeshStandardMaterial({color:0xe7a6a0,roughness:.6}),blk=new THREE.MeshStandardMaterial({color:0x0c0c0c,roughness:.3});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(.5,28,20),fur);body.scale.set(.95,.72,1.3);body.position.y=.14;
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.3,22,16),fur);head.scale.set(1,.85,1.25);head.position.set(0,.12,.6);
+  const snout=new THREE.Mesh(new THREE.ConeGeometry(.16,.5,14),pink);snout.rotation.x=Math.PI/2;snout.position.set(0,.12,1.05);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),pink);nose.position.set(0,.12,1.3);
+  const eyes=[-1,1].map(s=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.028,8,6),blk);e.position.set(.13*s,.26,.78);return e});
+  const paws=[-1,1].map(s=>{const p=new THREE.Group();const palm=new THREE.Mesh(new THREE.SphereGeometry(.17,14,10),pink);palm.scale.set(1.5,.4,1.25);p.add(palm);for(let k=-1.5;k<=1.5;k++){const c=new THREE.Mesh(new THREE.ConeGeometry(.03,.2,6),new THREE.MeshStandardMaterial({color:0xf3e6d6,roughness:.5}));c.rotation.x=Math.PI/2;c.rotation.z=-.25*k*s;c.position.set(.07*k,0,.2);p.add(c)}p.position.set(.58*s,.05,.6);p.rotation.y=-.5*s;return p});
+  const tail=new THREE.Mesh(new THREE.CylinderGeometry(.03,.015,.3,8),pink);tail.rotation.x=Math.PI/2-.3;tail.position.set(0,.2,-.72);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.62,.16,10,28),M.mound);rim.rotation.x=-Math.PI/2;rim.scale.set(1.05,1.2,.4);rim.position.set(0,-.06,-.05);
+  for(const m of[body,head,snout,nose,tail,rim])m.castShadow=true;mole.add(body,head,snout,nose,tail,rim,...eyes,...paws);mole.userData={paws,body,head};scene.add(mole)}
+function crumb(x){const m=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),M.mound);m.scale.set(1.25,.4,1);m.position.set(x,SY+.01,1.7+.1*Math.sin(x*5));m.castShadow=m.receiveShadow=true;trail.add(m);if(trail.children.length>160)trail.remove(trail.children[0])}
+
+/* ---------------------------------------------------------------- animation */
+const ease=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;let last=performance.now()/1000,clock=0,pauseT=0;
+function frame(){const now=performance.now()/1000,dt=Math.min(.25,now-last);last=now;clock+=dt;tick(dt);const t=$("stop").checked?Math.floor(clock*12)/12:clock;pose(t);renderer.render(scene,camera);requestAnimationFrame(frame)}
+function tick(dt){const A=S.anim;if(A){A.t+=dt;if(A.phase==="mole"){const d=.42;if(A.t>=d){A.phase="swap";A.t=0}}else if(A.t>=.8){S.anim=null;A.t=.8;place(A,1);const L=figAt(A.i),Rr=figAt(A.i+1);commit(A.i);pauseT=.32}}
+  else if(S.playing){pauseT-=dt;if(pauseT<=0)auto()}
+  const E=eagle.userData;E.land+=((S.sorted?1:0)-E.land)*Math.min(1,dt*1.6)}
+function place(A,u){const L=figAt(A.i),Rr=figAt(A.i+1),x0=xOf(A.i),x1=xOf(A.i+1),e=ease(u),s=Math.sin(Math.PI*u);L.position.set(x0+(x1-x0)*e,SY+.22*s,ZP-.62*s);Rr.position.set(x1+(x0-x1)*e,SY+.22*s,ZP+.62*s)}
+function pose(t){const A=S.anim,q=$("stop").checked?(x=>Math.floor(x*12)/12):(x=>x);
+  if(A){const mid=(xOf(A.i)+xOf(A.i+1))/2;if(A.phase==="mole"){const u=ease(Math.min(1,q(A.t)/.42));mole.position.x=A.from+(mid-A.from)*u;if(S.trailX===null||Math.abs(mole.position.x-S.trailX)>.42){crumb(mole.position.x);S.trailX=mole.position.x}}else{mole.position.x=mid;place(A,Math.min(1,q(A.t)/.8))}}
+  mole.position.y=SY+.03*Math.sin(t*5);mole.userData.head.rotation.y=.18*Math.sin(t*2.3);mole.userData.paws.forEach((p,k)=>p.position.z=.55+.07*Math.sin(t*9+k*Math.PI)*(A?1:.25));
+  const E=eagle.userData,l=ease(Math.max(0,Math.min(1,E.land))),hov=new THREE.Vector3(.8*Math.sin(t*.45),5.35+.2*Math.sin(t*1.7),-1.2+.3*Math.cos(t*.45)),per=new THREE.Vector3(TW/2-1.1,RIM+.62,-TD/2-TH/2);
+  eagle.position.lerpVectors(hov,per,l);eagle.position.y+=1.2*Math.sin(Math.PI*l)*0;eagle.rotation.set(.34*(1-l)-.95*l,-.35*l,0);
+  const flap=(1-l)*(.16+.42*Math.sin(t*5.2));E.wings.forEach((w,k)=>{const s=k?1:-1;w.rotation.z=s*(flap*(1-l)-1.5*l);w.rotation.y=-s*.15*l;w.scale.set(s*(1-.5*l),1,1)});E.legs.forEach(g=>g.rotation.x=-.9*(1-l)+.95*l);
+  rings.children.forEach(r=>{if(r.userData.ok)r.position.y=SY+.09+.04*Math.sin(t*4)})}
+function resize(){const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;cam.dist=Math.max(23,23*1.62/camera.aspect*.92);camera.updateProjectionMatrix();placeCam();drawChart()}
+window.addEventListener("resize",resize);
+
+/* ---------------------------------------------------------------- chart: three threads */
+function drawChart(){const c=$("chart"),r=c.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,2);if(!r.width)return;c.width=r.width*dpr;c.height=r.height*dpr;const g=c.getContext("2d");g.scale(dpr,dpr);const W=r.width,H=r.height;g.clearRect(0,0,W,H);
+  const showW=!!TESTS[S.test].w,rows=[["the Mole's count",S.m,"#c2573a"],...(showW?[[`a ruler that sees ${S.w} place(s)`,S.g,"#b98a2e"]]:[]),["the Eagle's count",S.e,"#1f6f6b"]],rh=H/rows.length,N=Math.max(S.e[0],4),x0=150,xw=W-x0-16;
+  g.font="13px Palatino,Georgia,serif";rows.forEach(([name,e,col],k)=>{const y0=k*rh+8,y1=(k+1)*rh-8,mx=Math.max(...e,1),X=i=>x0+xw*i/N,Y=v=>y1-(y1-y0)*v/mx;
+    g.fillStyle=col;g.textAlign="left";g.textBaseline="middle";g.fillText(name,6,(y0+y1)/2-8);g.fillStyle="#1b2230";g.fillText("Surplus "+surplus(e)+(k===0?",  backward steps "+rises(e):""),6,(y0+y1)/2+9);
+    g.strokeStyle="#d9c9a3";g.lineWidth=1;g.beginPath();g.moveTo(x0,y1);g.lineTo(x0+xw,y1);g.stroke();
+    for(let i=1;i<e.length;i++){g.strokeStyle=e[i]>e[i-1]?"#c9982f":col;g.lineWidth=e[i]>e[i-1]?3.4:2.2;g.beginPath();g.moveTo(X(i-1),Y(e[i-1]));g.lineTo(X(i),Y(e[i]));g.stroke()}
+    g.fillStyle=col;e.forEach((v,i)=>{if(e.length<40||i===e.length-1){g.beginPath();g.arc(X(i),Y(v),3,0,7);g.fill()}});
+    g.fillStyle="#1b2230";g.textAlign="center";g.font="bold 12px Palatino,Georgia,serif";g.fillText("A",X(0),Y(e[0])-10<y0-2?Y(e[0])+12:Y(e[0])-10);if(S.sorted)g.fillText("B",X(e.length-1)+12,Y(0)-2);g.font="13px Palatino,Georgia,serif"})}
+
+/* ---------------------------------------------------------------- controls */
+TESTS.forEach((T,k)=>{const b=document.createElement("button");b.innerHTML=`<b>${k+1}</b>${T.name}`;b.onclick=()=>load(k);$("tests").appendChild(b)});
+$("mode").onchange=e=>{S.mode=e.target.value;marks()};$("never").onchange=e=>{S.never=e.target.checked;refresh()};
+$("play").onclick=()=>{S.playing=!S.playing;pauseT=0;$("play").textContent=S.playing?"Pause":"Play"};$("step").onclick=()=>{S.playing=false;auto();$("play").textContent="Play"};$("reset").onclick=()=>{const m=S.mode,nv=S.never,w=S.w;load(S.test);S.mode=m;S.never=nv;$("mode").value=m;$("never").checked=nv;if(TESTS[S.test].w){S.w=w;$("w").value=w;$("wv").textContent=w;S.g=[win(S.a,w)]}S.playing=false;refresh()};
+$("w").oninput=e=>{S.w=+e.target.value;$("wv").textContent=S.w;let a=TESTS[S.test].a.slice();S.g=[win(a,S.w)];for(const p of S.pos.slice(1)){a=swapped(a,p);S.g.push(win(a,S.w))}drawChart()};
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let drag=null;
+canvas.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,az:cam.az,el:cam.el,moved:false};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointermove",e=>{if(location.search.includes('film'))return;if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)drag.moved=true;if(drag.moved){cam.az=Math.max(-1.1,Math.min(1.1,drag.az-dx*.005));cam.el=Math.max(.12,Math.min(1.2,drag.el+dy*.004));placeCam()}});
+canvas.addEventListener("pointerup",e=>{if(drag&&!drag.moved&&S.mode==="hand"){const r=canvas.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);let best=null,bd=1e9;for(const o of rings.children){if(!o.userData.ok)continue;const d=ray.ray.distanceToPoint(o.position);if(d<.75*Math.max(SC,.6)&&d<bd){bd=d;best=o}}if(best)move(best.userData.i)}drag=null});
+const st=selfTest();$("checks").innerHTML=`Checks against the essay's numbers, run in your browser just now: <b>${st.passed} of ${st.total} agree</b>.`;
+window.sim={S,TESTS,load,move,auto,selfTest,cam,placeCam,inv,des,score,surplus,finish(){if(S.anim){const A=S.anim;S.anim=null;mole.position.x=(xOf(A.i)+xOf(A.i+1))/2;place(A,1);commit(A.i)}},eagle,mole};
+if(location.search.includes('film')){for(const id of['side','hud','chartwrap'])$(id).style.display='none';$('app').style.gridTemplateColumns='1fr';TESTS[0].auto=false}
+resize();load(0);requestAnimationFrame(frame);
+</script>
+</body>
+</html>

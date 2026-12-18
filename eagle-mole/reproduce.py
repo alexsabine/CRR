@@ -77,9 +77,9 @@ R["census"] = {str(n): census(n) for n in range(3, 10)}
 
 # ---------- 3. exact checks of the lemmas, all permutations ----------
 checks = {"swaps_tested": 0, "eagle_always_minus_one": True, "footrule_never_rises": True,
-          "mole_change_in_minus1_0_plus1": True, "window_rises_iff_w_below_half": True}
+          "mole_change_in_minus1_0_plus1": True, "window_rises_iff_w_below_floor_half": True}
 def window(a, w): return sum(a[i] > a[j] for i in range(len(a)) for j in range(i+1, min(len(a), i+w+1)))
-for n in range(2, 8):
+for n in range(2, 9):
     rises = set()
     for a in itertools.permutations(range(n)):
         for i, d in moves(a):
@@ -88,8 +88,8 @@ for n in range(2, 8):
             checks["footrule_never_rises"]   &= foot(b) <= foot(a)
             checks["mole_change_in_minus1_0_plus1"] &= des(b) - des(a) == d and d in (-1, 0, 1)
             rises |= {w for w in range(1, n) if window(b, w) > window(a, w)}
-    checks["window_rises_iff_w_below_half"] &= rises == set(range(1, n // 2))
-R["lemma_checks_n2_to_7"] = checks
+    checks["window_rises_iff_w_below_floor_half"] &= rises == set(range(1, n // 2))
+R["lemma_checks_n2_to_8"] = checks
 def official(arr, fixed):           # the authors' averaging, with and without the early-exit repair
     t = [arr[0]] + [y for x, y in zip(arr, arr[1:]) if y != x]
     d = [y - x for x, y in zip(t, t[1:])]; runs = []

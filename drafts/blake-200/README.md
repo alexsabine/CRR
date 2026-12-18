@@ -13,3 +13,10 @@ Open items: confirm photo credit; Erdman reading of the plate 10 proverb (Improv
 - `code/reproduce.py` recomputes every number in the essay that is not quoted from another publication (standard library, fixed seeds). Its output is `code/results.json`; two runs give the same SHA-256. It is printed in Appendix B.
 - A copy of the script, its data and output is in `/eagle-mole/` at the root of this repository and of the honami repository, for the two links in Appendix B. The links work once this branch is merged to the published branch.
 - Appendix A lists what the technical note covers that the essay leaves out; items not marked with an asterisk are quoted from the note and not recomputed.
+
+## Update 2, 18 December 2026
+
+- `/eagle-mole/index.html` is now a 3D sandtray simulation (three.js bundled locally) with seven tests; it runs nine checks against the essay's numbers on load. `?film=1` hides the interface for clean frames.
+- Figure 2 (`figs/fig_trayfilm`) is built from four screenshots of that page: `FRAMES=<folder with f1..f4.png> python3 figures3d.py`. `fig_tray3d` is the earlier drawn schematic, kept but no longer used.
+- `reproduce.py` now checks the three rulers on every line of up to eight children (158,323 moves); the output hash changed accordingly.
+- Not recomputed here, quoted from the technical note: "fewer than 1% of backward steps beside a stuck cell", the 97.5% / 85% carried-history figures, and the run-length figures in Appendix A.

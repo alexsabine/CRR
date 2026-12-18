@@ -145,3 +145,23 @@ ax.text(1.5,y+.14,'direct distance = 3',color=EAGLE,fontsize=9,ha='center')
 ax.text(3.55,yE-.02,'travelled 3\n= direct 3 + Surplus 0',color=INK,fontsize=9,va='center',ha='left')
 ax.set_xlim(-2.2,5.4); ax.set_ylim(-.05,2.95); ax.axis('off')
 fig.savefig('figs/fig_surplus.pdf',bbox_inches='tight'); fig.savefig('figs/fig_surplus.png',dpi=170,bbox_inches='tight'); plt.close(fig)
+
+# ---------- the four stages as frames from the sandtray simulation (eagle-mole/index.html?film=1) ----------
+# The frames are screenshots; pass their folder as FRAMES=... to rebuild this figure.
+import os
+from PIL import Image
+FR=os.environ.get('FRAMES')
+if FR:
+    caps=[('Start. Only one move is open.',3,1),('The tallest and shortest change places.',2,2),('Then 4 and 3.',1,1),('Then 2 and 1. The Eagle lands.',0,0)]
+    fig,axs=plt.subplots(2,2,figsize=(7.3,5.9)); fig.patch.set_facecolor('white')
+    for k,ax in enumerate(axs.flat):
+        im=Image.open(f'{FR}/f{k+1}.png').convert('RGB'); W,H=im.size; im=im.crop((0,int(H*.07),W,int(H*.90)))
+        ax.imshow(im); ax.axis('off')
+        for sp in ax.spines.values(): sp.set_visible(False)
+        t,nE,nM=caps[k]
+        ax.text(.035,-.06,str(k+1),transform=ax.transAxes,ha='center',va='center',color='white',fontsize=10,fontweight='bold',bbox=dict(boxstyle='circle,pad=.25',fc=GOLD,ec='none'))
+        ax.text(.09,-.06,t,transform=ax.transAxes,ha='left',va='center',fontsize=9.5)
+        ax.text(.09,-.17,f'Eagle  {nE}',transform=ax.transAxes,color=EAGLE,fontsize=11,fontweight='bold',ha='left',va='center')
+        ax.text(.34,-.17,f'Mole  {nM}',transform=ax.transAxes,color=MOLE,fontsize=11,fontweight='bold',ha='left',va='center')
+    fig.subplots_adjust(left=.01,right=.99,top=.995,bottom=.07,wspace=.03,hspace=.24)
+    fig.savefig('figs/fig_trayfilm.pdf',dpi=220); fig.savefig('figs/fig_trayfilm.png',dpi=150); plt.close(fig)
