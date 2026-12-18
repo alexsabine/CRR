@@ -43,7 +43,8 @@ same place and paste its caption into Substack's caption field.
 - Citations are numbered in order of first use, with the list at the end.
 - The abstract is headed "In brief".
 - The table and the line of seven are pictures, because Substack has no tables.
-- One closing line points to the Zenodo record.
+- One closing line points to the Zenodo record, and a postscript invites
+  contributions to the Blake 200 livestreams at williamblake.ai.
 
 Everything else is the essay word for word. The page was built from
 `eagle_mole_journey.tex`.
