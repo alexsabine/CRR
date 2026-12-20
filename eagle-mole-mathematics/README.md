@@ -20,6 +20,7 @@ The subject is the self-sorting arrays of Zhang, Goldstein & Levin (2025, *Adapt
 | `run_all.sh` | Runs all three and checks the first essay's hash. |
 | `SHA256SUMS` | Checksums of every file as shipped. |
 | `CITATION.cff` | How to cite this archive. |
+| `LICENSE` | CC BY 4.0 for text, data and figures; MIT for code. |
 
 ## Running
 
@@ -37,4 +38,4 @@ Lemmas 1–11 are proved in `MATHEMATICS.md`. Small cases (every start up to sev
 
 ## Licence and citation
 
-Copyright © 2026 Alexander Sabine. Published to be read, run and checked. See `CITATION.cff`, and cite the essays by their DOIs.
+Copyright © 2026 Alexander Sabine. Text, data and figures: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Code: MIT. See `LICENSE`. Please cite the essays by their DOIs (see `CITATION.cff`).
