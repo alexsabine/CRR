@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Eagle–Mole mathematics: proofs, code and data · Alexander Sabine</title>
+<meta name="description" content="Proofs, code and data for every bubble-sort claim in three essays: the Eagle (inversions), the Mole (descents), the Surplus, and why averaging routes removes their stumbles.">
+<meta name="author" content="Alexander Sabine">
+<meta name="theme-color" content="#fffdf8">
+<link rel="canonical" href="https://www.honami.co.uk/eagle-mole-mathematics/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Eagle–Mole mathematics: proofs, code and data">
+<meta property="og:description" content="Every bubble-sort claim in three essays, proved and checked by code.">
+<meta property="og:url" content="https://www.honami.co.uk/eagle-mole-mathematics/">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@type": "Dataset",
+ "name": "Eagle-Mole mathematics: proofs, code and data for the self-sorting array essays",
+ "alternateName": "Bubble-sort Surplus mathematics",
+ "description": "Proofs, code and data for every bubble-sort claim in Alexander Sabine's essays The Eagle, the Mole and the Journey to B, How the Mole Became the Eagle, and Meeting at the Edges. Self-sorting arrays (Zhang, Goldstein & Levin 2025) watched with two rulers: inversions (the Eagle) and descents (the Mole). Eleven lemmas with proofs, including that averaging routes never adds Surplus (total variation minus net change) and removes it wherever routes step in opposite directions; exact enumeration over every route up to eight elements; the October 2026 study records; Kalman-gain, echo and Bradley-Terry results. Python, standard library.",
+ "url": "https://www.honami.co.uk/eagle-mole-mathematics/",
+ "sameAs": "https://github.com/alexsabine/honami/tree/main/eagle-mole-mathematics",
+ "creator": {
+  "@type": "Person",
+  "name": "Alexander Sabine",
+  "url": "https://www.honami.co.uk/"
+ },
+ "datePublished": "2026-12-20",
+ "dateModified": "2026-12-20",
+ "version": "1.0",
+ "isAccessibleForFree": true,
+ "inLanguage": "en-GB",
+ "keywords": [
+  "bubble sort",
+  "self-sorting arrays",
+  "inversions",
+  "descents",
+  "Kendall tau",
+  "reduced words",
+  "averaging",
+  "total variation",
+  "Surplus",
+  "Kalman gain",
+  "Bradley-Terry",
+  "RLHF",
+  "model collapse",
+  "deliberative democracy",
+  "basal cognition"
+ ],
+ "isBasedOn": [
+  {
+   "@type": "ScholarlyArticle",
+   "name": "Classical sorting algorithms as a model of morphogenesis",
+   "sameAs": "https://doi.org/10.1177/10597123241269740"
+  }
+ ],
+ "citation": [
+  "https://doi.org/10.5281/zenodo.25388808",
+  "https://doi.org/10.5281/zenodo.25421250"
+ ],
+ "distribution": [
+  {
+   "@type": "DataDownload",
+   "encodingFormat": "application/zip",
+   "contentUrl": "https://www.honami.co.uk/eagle-mole-mathematics/eagle_mole_mathematics.zip",
+   "name": "eagle_mole_mathematics.zip"
+  }
+ ],
+ "measurementTechnique": "Exact enumeration of reduced words; fixed-seed simulation"
+}
+</script>
+<style>
+:root{--paper:#fffdf8;--wash:#f8f3e4;--ink:#14202a;--soft:#4d5a61;--hair:#d9cfae;--goldtext:#8f6610;--leaf:#e0ae35;--deep:#0a5651;
+--fell:"IM Fell English","Iowan Old Style","Palatino Linotype",Georgia,serif;--caps:"IM Fell English SC","IM Fell English",Georgia,serif;--body:"Source Serif 4",Georgia,"Times New Roman",serif}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 18px/1.62 var(--body);-webkit-font-smoothing:antialiased}
+a{color:var(--deep);text-decoration-color:var(--leaf);text-decoration-thickness:1.5px;text-underline-offset:4px}
+a:hover{color:var(--goldtext)}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(28px,6vw,64px) clamp(18px,4.5vw,36px) 64px}
+.caps{font:400 15px/1.3 var(--caps);letter-spacing:.09em;color:var(--goldtext);margin:0 0 14px}
+.caps a{color:inherit;text-decoration:none}
+h1{font-family:var(--fell);font-weight:400;font-size:clamp(34px,5.5vw,56px);line-height:1.05;margin:0 0 .3em}
+h2{font-family:var(--fell);font-weight:400;font-size:clamp(25px,3.2vw,34px);margin:1.6em 0 .5em}
+h3{font-family:var(--fell);font-weight:400;font-size:24px;margin:1.4em 0 .4em}
+.aside{font:italic 400 19px/1.5 var(--fell);color:var(--soft);margin:0 0 1.2em}
+p,li{max-width:68ch}
+ul.dl{list-style:none;padding:0;margin:0;border-top:1px solid var(--hair)}
+ul.dl li{border-bottom:1px solid var(--hair);padding:12px 0;max-width:none}
+ul.dl a{font:400 17px/1.3 var(--caps);letter-spacing:.06em}
+ul.dl small{display:block;color:var(--soft);font-size:15px;margin-top:3px}
+code,pre{font-size:.85em;background:var(--wash)} code{padding:.05em .3em;word-break:break-word}
+pre{padding:12px 14px;overflow-x:auto}
+table{border-collapse:collapse;margin:1em 0;font-size:16px;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--hair);padding:6px 10px;text-align:right} th:first-child,td:first-child{text-align:left;min-width:15em}
+hr{border:0;border-top:1px solid var(--hair);margin:2em 0}
+.math{border-top:2px solid var(--leaf);margin-top:2.4em}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <p class="caps"><a href="https://www.honami.co.uk/">Alexander Sabine · Honami</a> &nbsp;/&nbsp; Proofs, code and data &nbsp;/&nbsp; December 2026</p>
+  <h1>Eagle–Mole mathematics: proofs, code and data</h1>
+  <p class="aside">Everything needed to check every bubble-sort claim in three essays, by hand and by computer.</p>
+  <p>The essays are <a href="https://doi.org/10.5281/zenodo.25388808"><em>The Eagle, the Mole and the Journey to B</em></a>, <a href="https://doi.org/10.5281/zenodo.25421250"><em>How the Mole Became the Eagle</em></a>, and <em>Meeting at the Edges</em>. They read the self-sorting arrays of <a href="https://doi.org/10.1177/10597123241269740">Zhang, Goldstein and Levin (2025)</a> with two rulers. The Eagle counts every pair out of order (inversions); the Mole counts neighbours out of order (descents). The Surplus of a route is the extra distance its stumbles cost on the Mole's ruler. Averaging routes never adds Surplus and removes it wherever routes step in opposite directions at the same moment, so an averaged journey can be smoother than every route that went into it.</p>
+
+  <h2>Download and run</h2>
+  <ul class="dl">
+    <li><a href="eagle_mole_mathematics.zip">eagle_mole_mathematics.zip</a><small>Proofs, claims map, code and data (0.7 MB). Unzip and run <code>bash run_all.sh</code> (Python 3; matplotlib for figures). About 3 minutes.</small></li>
+    <li><a href="https://github.com/alexsabine/honami/tree/main/eagle-mole-mathematics">Browse on GitHub</a><small>The same files, unzipped: <code>MATHEMATICS.md</code>, <code>CLAIMS.md</code>, <code>essay1/</code>, <code>essay2/</code>, <code>extra/</code>.</small></li>
+    <li><a href="CLAIMS.md">CLAIMS.md</a><small>Every claim, the essay it appears in, and the file and key that check it.</small></li>
+    <li><a href="SHA256SUMS">SHA256SUMS</a><small>Checksums of every file. The first essay's <code>results.json</code> should hash to <code>4b28311b9684ea540969e7701bd79f899a4bb34e7264b1fe646265bd522064f5</code>.</small></li>
+    <li><a href="https://www.honami.co.uk/eagle-mole/">The first essay's page</a><small>With the sandtray simulation, which checks nine of its numbers in your browser.</small></li>
+  </ul>
+
+  <section class="math">
+<p>In plain words. A line of children sorts itself by swapping
+neighbours who stand in the wrong order. The <strong>Eagle</strong>
+measures disorder from above, counting every pair out of order. The
+<strong>Mole</strong> measures it from inside, counting only neighbours
+out of order. On the Eagle’s ruler every route is the same smooth
+descent. On the Mole’s ruler routes stumble, and the stumbles cost extra
+distance, the <strong>Surplus</strong>. Averaging all routes cancels
+stumbles that happen at different moments, so the averaged journey can
+be smoother than every route that was averaged.</p>
+<hr />
+<h3 id="setting">1. Setting</h3>
+<ul>
+<li>A <strong>line</strong> of <em>n</em> elements is a permutation
+<em>p</em> = (<em>p</em>₁, …, <em>p</em>ₙ) of {1, …, <em>n</em>}. The
+sorted line is <em>e</em> = (1, …, <em>n</em>); the reversed line is
+<em>w</em>₀ = (<em>n</em>, …, 1).</li>
+<li>A <strong>move</strong> at position <em>i</em> is allowed when
+<em>p</em>ᵢ &gt; <em>p</em>ᵢ₊₁, and exchanges the two.</li>
+<li>The <strong>Eagle’s ruler</strong> is the inversion count
+Inv(<em>p</em>) = #{(<em>i</em>, <em>j</em>) : <em>i</em> &lt;
+<em>j</em>, <em>p</em>ᵢ &gt; <em>p</em>ⱼ} (the Kendall tau distance to
+<em>e</em>).</li>
+<li>The <strong>Mole’s ruler</strong> is the descent count
+Des(<em>p</em>) = #{<em>i</em> : <em>p</em>ᵢ &gt; <em>p</em>ᵢ₊₁}.</li>
+<li>A <strong>route</strong> from <em>w</em> is a sequence of lines
+<em>w</em> = <em>q</em>₀, <em>q</em>₁, …, <em>q</em>_L = <em>e</em>,
+each obtained from the one before by one move. <em>N</em>(<em>w</em>) is
+the number of routes from <em>w</em>; <em>N</em>(<em>w</em> →
+<em>q</em>) is the number of move sequences from <em>w</em> to
+<em>q</em>.</li>
+</ul>
+<p><strong>Trace, travel, Surplus.</strong> On a ruler <em>f</em> a
+route has trace <em>t</em>ₖ = <em>f</em>(<em>q</em>ₖ). Its
+<strong>travel</strong> is <em>C</em> = Σₖ |<em>t</em>ₖ₊₁ − <em>t</em>ₖ|
+(its total variation), its <strong>direct distance</strong> is
+*C<strong> = |<em>t</em>_L − <em>t</em>₀| (its net change), and its
+</strong>Surplus** is <em>S</em> = <em>C</em> − *C<strong>. Its
+</strong>rises** total <em>U</em> = Σₖ max(0, <em>t</em>ₖ₊₁ −
+<em>t</em>ₖ). The same definitions apply to any real sequence, including
+an averaged trace.</p>
+<p><strong>Averaged journey.</strong> For a probability measure μ on the
+routes of <em>w</em>, the averaged journey on ruler <em>f</em> is
+<em>m</em>ₖ = E_μ[<em>f</em>(<em>q</em>ₖ)]. Unless stated otherwise μ is
+uniform (every route weighted equally). The <strong>random
+scheduler</strong> instead picks one of the allowed moves with equal
+probability at each step, which weights routes differently.</p>
+<hr />
+<h3 id="lemmas-and-proofs">2. Lemmas and proofs</h3>
+<p><strong>Lemma 1 (one move, one inversion).</strong> Every move lowers
+Inv by exactly one. So every route from <em>w</em> has length
+Inv(<em>w</em>), exchanges each pair inverted in <em>w</em> exactly once
+and no other pair, and routes differ only in the order of the same
+exchanges. The Eagle’s trace Inv(<em>w</em>), Inv(<em>w</em>) − 1, …, 0
+is the same for every route.</p>
+<p><em>Proof.</em> A move exchanges neighbours <em>a</em> &gt;
+<em>b</em>, which puts that pair right. Any other value <em>c</em>
+stands on the same side of both positions before and after the move, so
+its order against <em>a</em> and against <em>b</em> is unchanged. Hence
+Inv falls by exactly one. Moves only exchange inverted neighbours, so a
+pair once put right is never exchanged again, and a pair can only be put
+right by exchanging it. A route ends at <em>e</em>, where nothing is
+inverted, so it exchanges each inverted pair of <em>w</em> exactly once.
+∎</p>
+<p><strong>Lemma 2 (Surplus is twice the rises).</strong> For any real
+sequence with <em>t</em>_L ≤ <em>t</em>₀, <em>S</em> = 2<em>U</em>. So
+every Mole trace has <em>S</em> = 2<em>U</em> and every Eagle trace has
+<em>S</em> = 0.</p>
+<p><em>Proof.</em> Let <em>D</em> be the total of the falls. Then
+<em>C</em> = <em>U</em> + <em>D</em> and <em>t</em>₀ − <em>t</em>_L =
+<em>D</em> − <em>U</em> ≥ 0, so <em>S</em> = (<em>U</em> + <em>D</em>) −
+(<em>D</em> − <em>U</em>) = 2<em>U</em>. A Mole trace ends at
+Des(<em>e</em>) = 0; the Eagle trace never rises (Lemma 1). ∎</p>
+<p><em>In words:</em> every step up has to be paid back by an extra step
+down, so each stumble costs twice.</p>
+<p><strong>Lemma 3 (the Mole moves by at most one).</strong> A move
+changes Des by −1, 0 or +1. So on the Mole’s ruler <em>U</em> is the
+number of moves at which the count rises.</p>
+<p><em>Proof.</em> A move at <em>i</em> removes the descent at
+<em>i</em>. Only the comparisons at <em>i</em> − 1 and <em>i</em> + 1
+can otherwise change. On the left, the neighbour <em>x</em> is now
+compared with the smaller <em>b</em> instead of <em>a</em>, so a descent
+can appear there but not disappear; on the right, the neighbour
+<em>y</em> is now compared with the larger <em>a</em> instead of
+<em>b</em>, with the same effect. The change is −1 + ε₁ + ε₂ with ε₁, ε₂
+∈ {0, 1}. ∎</p>
+<p>By Lemma 1, the set of moves is fixed by the start, so on any ruler
+the Surplus of a route depends only on the <em>order</em> of its
+moves.</p>
+<p><strong>Lemma 4 (counting routes; Stanley 1984, Edelman &amp; Greene
+1987).</strong> Routes from <em>w</em>₀ are the reduced words of the
+longest permutation, and their number is the number of standard Young
+tableaux of staircase shape (<em>n</em> − 1, …, 1):</p>
+<p>N(<em>w</em>₀) = C(<em>n</em>,2)! / ∏ᵢ₌₀ⁿ⁻² ∏ⱼ₌₀ⁿ⁻²⁻ⁱ (2(<em>n</em> −
+2 − <em>i</em> − <em>j</em>) + 1).</p>
+<p>This gives 1, 2, 16, 768, 292,864, 1,100,742,656 and
+48,608,795,688,960 routes for <em>n</em> = 2, …, 8. The code checks the
+formula against direct counting.</p>
+<p><strong>Lemma 5 (averaging never adds Surplus, and removes it where
+routes disagree).</strong> Let μ be a probability measure on finitely
+many real sequences of the same length that share their first and last
+values, let <em>m</em>ₖ be their mean, and write Δₖ for a sequence’s
+<em>k</em>th step. Then</p>
+<p>E_μ[<em>S</em>] − <em>S</em>(<em>m</em>) = Σₖ ( E_μ|Δₖ| − |E_μ Δₖ| )
+≥ 0,</p>
+<p>and the <em>k</em>th term is zero exactly when, among sequences of
+positive weight, the <em>k</em>th steps do not take both signs.</p>
+<p><em>Proof.</em> The sequences and their mean share first and last
+values, so *C** is the same for all of them. The travel of the mean is
+Σₖ |E Δₖ| by linearity of expectation, and the mean travel is Σₖ E|Δₖ|.
+Subtract. Each term is non-negative because |E <em>X</em>| ≤
+E|<em>X</em>| (the triangle inequality), with equality exactly when
+<em>X</em> does not take both signs. ∎</p>
+<p><em>In words:</em> at each moment the average step is the average of
+everyone’s steps. If half go up one and half go down one, everyone moved
+and the average moved by nothing. Only movement shared at the same
+moment survives.</p>
+<p><strong>Corollary 1 (what averaging removes at each step).</strong>
+Writing Δ⁺ = max(Δ, 0) and Δ⁻ = max(−Δ, 0), the <em>k</em>th term of
+Lemma 5 is 2 min(E Δₖ⁺, E Δₖ⁻). For sequences that end no higher than
+they begin, E <em>S</em> = 2 Σₖ E Δₖ⁺, which depends only on the joint
+distribution of consecutive values.</p>
+<p><em>Proof.</em> E|Δ| = EΔ⁺ + EΔ⁻ and EΔ = EΔ⁺ − EΔ⁻, and <em>x</em> +
+<em>y</em> − |<em>x</em> − <em>y</em>| = 2 min(<em>x</em>, <em>y</em>).
+The second part follows from Lemma 2 and linearity. ∎</p>
+<p><strong>Corollary 2 (a contested comparison under
+Bradley–Terry).</strong> Suppose a share <em>p</em> of comparisons
+between two answers favours the first, and the chance that the first is
+preferred is modelled as σ(<em>d</em>) = 1/(1 + e^(−<em>d</em>)), where
+<em>d</em> is the difference of their rewards. The maximum-likelihood
+<em>d</em> is log(<em>p</em>/(1 − <em>p</em>)), which is 0 at <em>p</em>
+= ½. A question that splits raters evenly receives the same learned
+difference as one about which every rater is indifferent.</p>
+<p><em>Proof.</em> The log-likelihood <em>p</em> log σ(<em>d</em>) + (1
+− <em>p</em>) log(1 − σ(<em>d</em>)) is strictly concave, with
+derivative <em>p</em> − σ(<em>d</em>), which vanishes exactly when
+σ(<em>d</em>) = <em>p</em>. ∎</p>
+<p><strong>Lemma 6 (the averaged journey by counting).</strong> Under
+the uniform measure,</p>
+<p><em>m</em>ₖ = (1/<em>N</em>(<em>w</em>)) Σ_{Inv(<em>q</em>) =
+Inv(<em>w</em>) − <em>k</em>} <em>N</em>(<em>w</em> → <em>q</em>)
+<em>N</em>(<em>q</em>) Des(<em>q</em>),</p>
+<p>E[<em>U</em>] = (1/<em>N</em>(<em>w</em>)) Σ_{moves <em>q</em> →
+<em>r</em>} <em>N</em>(<em>w</em> → <em>q</em>) <em>N</em>(<em>r</em>)
+max(0, Des(<em>r</em>) − Des(<em>q</em>)).</p>
+<p><em>Proof.</em> By Lemma 1 each route passes through exactly one line
+with Inv = Inv(<em>w</em>) − <em>k</em> at step <em>k</em>, and
+<em>N</em>(<em>w</em> → <em>q</em>)<em>N</em>(<em>q</em>) routes pass
+through <em>q</em> there. Each move <em>q</em> → <em>r</em> is used by
+<em>N</em>(<em>w</em> → <em>q</em>)<em>N</em>(<em>r</em>) routes. ∎</p>
+<p>This makes exact averages over billions of routes a matter of
+seconds.</p>
+<p><strong>Lemma 7 (symmetry of the reversed line).</strong> From
+<em>w</em>₀, with <em>L</em> = C(<em>n</em>,2), the Mole’s count after
+<em>L</em> − <em>k</em> moves of a uniformly random route has the same
+distribution as <em>n</em> − 1 minus the count after <em>k</em> moves.
+So <em>m</em>ₖ + <em>m</em>_{L−k} = <em>n</em> − 1.</p>
+<p><em>Proof.</em> Let <em>c</em>(<em>p</em>) = (<em>n</em> + 1 −
+<em>p</em>₁, …, <em>n</em> + 1 − <em>p</em>ₙ). Then
+Des(<em>c</em>(<em>p</em>)) = <em>n</em> − 1 − Des(<em>p</em>), and
+<em>c</em> commutes with exchanging positions. Given a route
+<em>q</em>₀, …, <em>q</em>_L, set <em>q</em>′ₖ =
+<em>c</em>(<em>q</em>_{L−k}). If <em>q</em>ₖ₊₁ comes from <em>q</em>ₖ by
+exchanging positions <em>i</em>, <em>i</em> + 1, then <em>q</em>ₖ₊₁ has
+an ascent at <em>i</em>, so <em>c</em>(<em>q</em>ₖ₊₁) has a descent
+there, and exchanging it gives <em>c</em>(<em>q</em>ₖ). So <em>q</em>′
+is a route from <em>w</em>₀ to <em>e</em>, and <em>q</em> ↦ <em>q</em>′
+is an involution that preserves the uniform measure. ∎</p>
+<p><strong>Forced Surplus.</strong> The forced Surplus of a start is the
+least Mole Surplus over its routes. A start <em>forces a step back</em>
+if that least Surplus is positive.</p>
+<hr />
+<h3 id="the-tracker">3. The tracker</h3>
+<p>A quantity takes a random step each moment, <em>x</em>ₜ =
+<em>x</em>ₜ₋₁ + <em>w</em>ₜ, and is seen through noise, <em>y</em>ₜ =
+<em>x</em>ₜ + <em>v</em>ₜ, with independent zero-mean noises of
+variances <em>Q</em> (the world’s drift) and <em>R</em> (the senses’
+flicker). A tracker updates <em>x̂</em>ₜ = <em>x̂</em>ₜ₋₁ +
+<em>K</em>(<em>y</em>ₜ − <em>x̂</em>ₜ₋₁) with a fixed weight 0 &lt;
+<em>K</em> &lt; 1. All statements are in the stationary state.</p>
+<p><strong>Lemma 8 (the best weight; Kalman).</strong> The stationary
+error variance is</p>
+<p><em>E</em>(<em>K</em>) = ((1 − <em>K</em>)²<em>Q</em> +
+<em>K</em>²<em>R</em>) / (<em>K</em>(2 − <em>K</em>)),</p>
+<p>minimised at *K** = (√(<em>Q</em>² + 4<em>QR</em>) −
+<em>Q</em>)/(2<em>R</em>), the root in (0, 1) of <em>RK</em>² +
+<em>QK</em> − <em>Q</em> = 0. When <em>Q</em> = <em>R</em>, *K** = (√5 −
+1)/2 ≈ 0.618, the golden section.</p>
+<p><em>Proof.</em> The error satisfies <em>e</em>ₜ = (1 −
+<em>K</em>)(<em>e</em>ₜ₋₁ + <em>w</em>ₜ) − <em>Kv</em>ₜ, so <em>E</em> =
+(1 − <em>K</em>)²(<em>E</em> + <em>Q</em>) + <em>K</em>²<em>R</em>,
+which rearranges to the formula. Its derivative is 2(<em>RK</em>² +
+<em>QK</em> − <em>Q</em>)/(<em>K</em>(2 − <em>K</em>))², and the
+quadratic is negative at 0, positive at 1 and increasing, so it has one
+root in (0, 1), where <em>E</em> turns from falling to rising. ∎</p>
+<p><strong>Lemma 9 (equanimity: at the best weight the tracker walks as
+far as the world).</strong> The variance of the tracker’s steps is
+<em>V</em>(<em>K</em>) = <em>K</em>(<em>Q</em> + 2<em>RK</em>)/(2 −
+<em>K</em>). It increases with <em>K</em> and equals <em>Q</em>, the
+variance of the world’s steps, exactly when <em>K</em> = *K**.</p>
+<p><em>Proof.</em> The step is <em>K</em>(<em>e</em>ₜ₋₁ + <em>w</em>ₜ +
+<em>v</em>ₜ), with independent terms, so <em>V</em> =
+<em>K</em>²(<em>E</em> + <em>Q</em> + <em>R</em>). Substituting
+<em>E</em>(<em>K</em>) gives the formula. <em>V</em> = <em>Q</em>
+rearranges to <em>RK</em>² + <em>QK</em> − <em>Q</em> = 0. ∎</p>
+<p><strong>Lemma 10 (a faster world lowers the weight on the
+past).</strong> *K** depends only on ρ = <em>Q</em>/<em>R</em>: *K** =
+2/(1 + √(1 + 4/ρ)), which rises with ρ and tends to 1. So the weight 1 −
+*K** that the best tracker keeps on its old estimate tends to 0. At ρ =
+1, 10 and 100, 1 − *K** is 0.382, 0.084 and 0.010.</p>
+<p><em>Proof.</em> Divide the defining quadratic by <em>R</em> and
+rationalise. ∎</p>
+<p><strong>Lemma 11 (a tracker refilled by its own echo).</strong>
+Suppose a share <em>a</em> of each reading is the tracker’s own last
+estimate played back to it: <em>y</em>ₜ = (1 − <em>a</em>)(<em>x</em>ₜ +
+<em>v</em>ₜ) + <em>a x̂</em>ₜ₋₁, with 0 ≤ <em>a</em> &lt; 1 and weight 0
+&lt; <em>K</em> ≤ 1. Then the tracker behaves exactly as in Lemma 8 with
+weight <em>K</em>(1 − <em>a</em>). Its least possible error is
+<em>E</em>(*K**) when <em>a</em> ≤ 1 − *K**, and <em>E</em>(1 −
+<em>a</em>) &gt; <em>E</em>(*K**) when <em>a</em> &gt; 1 − *K**; it
+grows without bound as <em>a</em> → 1.</p>
+<p><em>Proof.</em> <em>y</em>ₜ − <em>x̂</em>ₜ₋₁ = (1 −
+<em>a</em>)(<em>x</em>ₜ + <em>v</em>ₜ − <em>x̂</em>ₜ₋₁), so the update is
+Lemma 8’s with weight <em>K</em>′ = <em>K</em>(1 − <em>a</em>), which
+can range only over (0, 1 − <em>a</em>]. <em>E</em> falls up to *K** and
+rises after, so its least value on (0, 1 − <em>a</em>] is at min(*K**, 1
+− <em>a</em>). ∎</p>
+<p><em>In words:</em> echo is the past disguised as news. With
+<em>Q</em> = <em>R</em> the best tracker keeps 38% of its old estimate,
+so it can absorb up to 38% echo by trusting its readings fully. Beyond
+that, nothing can trust a reading more than completely. The least error
+is 1.84 times the echo-free least at 70% echo and about 7 times at 90%.
+In a world drifting 10 times as fast as the flicker the margin is about
+8%; at 100 times, about 1%.</p>
+<hr />
+<h3 id="results-computed-but-not-proved">4. Results computed but not
+proved</h3>
+<p><strong>Conjecture (the reversed line).</strong> For every <em>n</em>
+≥ 2 the uniform averaged Mole journey from <em>w</em>₀ never rises, so
+its Surplus is 0, while the mean route Surplus is positive for
+<em>n</em> ≥ 4. Verified exactly for <em>n</em> = 3, …, 8, where the
+mean route Surplus is 0, 1.000, 2.615, 4.838, 7.675 and 11.132. Lemma 7
+gives the symmetry of the curve, not its monotonicity.</p>
+<p><strong>Every start, uniform measure</strong> (exact, <em>n</em> = 4,
+…, 7):</p>
+<table>
+<colgroup>
+<col style="width: 15%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+<col style="width: 21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th style="text-align: right;">n = 4</th>
+<th style="text-align: right;">n = 5</th>
+<th style="text-align: right;">n = 6</th>
+<th style="text-align: right;">n = 7</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Unsorted starts</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">119</td>
+<td style="text-align: right;">719</td>
+<td style="text-align: right;">5,039</td>
+</tr>
+<tr class="even">
+<td>Starts whose routes differ in Surplus</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">71</td>
+<td style="text-align: right;">577</td>
+<td style="text-align: right;">4,623</td>
+</tr>
+<tr class="odd">
+<td>Starts where some route steps back</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">620</td>
+<td style="text-align: right;">4,788</td>
+</tr>
+<tr class="even">
+<td>… of which averaged Surplus is 0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">139</td>
+<td style="text-align: right;">1,214</td>
+</tr>
+<tr class="odd">
+<td>… mean share of Surplus kept by averaging</td>
+<td style="text-align: right;">0.75</td>
+<td style="text-align: right;">0.51</td>
+<td style="text-align: right;">0.32</td>
+<td style="text-align: right;">0.19</td>
+</tr>
+<tr class="even">
+<td>Starts that force a step back</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">265</td>
+<td style="text-align: right;">2,603</td>
+</tr>
+<tr class="odd">
+<td>… of which the average is smoother than every route</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">213</td>
+<td style="text-align: right;">2,410</td>
+</tr>
+</tbody>
+</table>
+<p>So among starts of seven that force every route to step back, the
+average is smoother than the smoothest walkable route in 2,410 of 2,603
+(93%).</p>
+<p><strong>Every start, random scheduler</strong> (exact, <em>n</em> =
+4, …, 7). Averaging keeps on average 75%, 47%, 29% and 17% of the
+routes’ mean Surplus; among starts that force a step back, the average
+is smoother than every route in 0, 15, 231 and 2,508. From the reversed
+line the average never rises for <em>n</em> = 3, 4, 6, 7, 8; for
+<em>n</em> = 5 it rises once, with averaged Surplus 1/27 against a mean
+route Surplus of 2.64.</p>
+<p><strong>The reversed line of six.</strong> 292,864 routes; 2,320 of
+them (0.79%) never step back; mean route Surplus 4.838; the averaged
+journey’s Surplus is 0, and some of its values are not whole
+numbers.</p>
+<p><strong>A spread of moments is not a record of routes.</strong> From
+the reversed line of six, drawing the Mole’s count at each move
+independently from its distribution over all routes gives walks of mean
+Surplus 4.690, of which 3.6% never step back (exact). A chain that keeps
+the distribution of each consecutive pair has mean Surplus 4.838, as
+Corollary 1 requires, but 1.0% never step back, against 0.79% of real
+routes.</p>
+<p><strong>Same start, many routes</strong> (random scheduler,
+simulated). The coefficient of variation of Surplus across routes of one
+start is 0.274, 0.097, 0.053, 0.028 and 0.016 for <em>n</em> = 10, 25,
+50, 100 and 200; Surplus per move tends to about 0.51.</p>
+<p><strong>The study of October 2026.</strong> Adding immovable cells
+raised the delayed-gratification score by 20% (0.387 → 0.465) while
+backward steps fell by 61% (626 → 243 per run) and moves fell from 2,466
+to 975 (exploratory, after the protocol was fixed). On 200 lines of 100,
+three choosers made 2,490 moves each and finished every line: preferring
+falls, 337 backward steps and score 0.070; random, 628 and 0.378;
+preferring rises, 323 and 0.414. The rule “never let the Mole’s count
+rise” can finish from 92% of starts of four (22 of 24) but 25% of starts
+of nine (89,128 of 362,880), and from none of 200 lines of 100.</p>
+<hr />
+<h3 id="references">References</h3>
+<ul>
+<li>Edelman, P., &amp; Greene, C. (1987). Balanced tableaux.
+<em>Advances in Mathematics</em>, 63(1), 42–99.</li>
+<li>Kalman, R. E. (1960). A new approach to linear filtering and
+prediction problems. <em>Journal of Basic Engineering</em>, 82(1),
+35–45.</li>
+<li>Stanley, R. P. (1984). On the number of reduced decompositions of
+elements of Coxeter groups. <em>European Journal of Combinatorics</em>,
+5(4), 359–372.</li>
+<li>Zhang, T., Goldstein, A., &amp; Levin, M. (2025). Classical sorting
+algorithms as a model of morphogenesis: Self-sorting arrays reveal
+unexpected competencies in a minimal model of basal intelligence.
+<em>Adaptive Behavior</em>, 33(1), 25–54.</li>
+</ul>
+
+  </section>
+</main>
+</body>
+</html>
