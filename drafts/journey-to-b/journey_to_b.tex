@@ -1,0 +1,216 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\Inv}{\mathrm{Inv}}
+\newcommand{\Des}{\mathrm{Des}}
+
+\title{The Journey to B:\\ what a self-sorting array shows about measuring the route of an AI agent}
+\author{Alexander Sabine\\ \small Honami, Isle of Wight, UK}
+\date{Draft of 17 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{quote}\itshape
+Improvent makes strait roads, but the crooked roads without Improvement, are roads of Genius.\par
+\upshape\hfill --- William Blake, ``Proverbs of Hell'', \emph{The Marriage of Heaven and Hell} (c.~1790), plate~10; the spelling is Blake's
+\end{quote}
+
+\begin{abstract}
+\noindent When we judge an AI agent we usually ask whether it got from A to B, and more and more often we also ask how it travelled: whether it backtracked, explored, resisted, or went the long way round. This paper uses a very small system, an array of numbers that sorts itself, to show four things about measures of the route, each of which can be checked by hand or by a short program. (1)~The end state keeps no record of the journey: routes that differ in every measure of wandering arrive at the same place having done the same amount of work. (2)~A published index of ``delayed gratification'' can be moved from $0.07$ to $0.42$ by choosing a different order for the same swaps, at no cost, and it ranks the routes differently from a plain count of setbacks. (3)~The rule ``never let the measure get worse'' is harmless on one ruler and paralysing on another: on the wrong ruler it stops every one of 200 arrays after about $2\%$ of the work. (4)~When two independent journeys are written into one log, the index rises although neither journey has changed. I then report, with their limits, a set of small studies on what an agent does when its journey is interrupted. In exact toy worlds my own construction turned out to be a special case of utility indifference and safe interruptibility; in a small live pilot the agents' behaviour followed what would actually be lost and not the wording of the instruction; and the one pre-registered confirmation study failed. I draw out what these results suggest for people who build evaluations, and I use Simon, Ingold, Goodhart, Vygotsky and Winnicott to say why the route matters and why no single ruler can hold it.
+\end{abstract}
+
+\section{Introduction}
+
+I worked for many years with young children, and one of the first things that work teaches is that two children can arrive at the same place by very different roads. Two five-year-olds may read the same sentence aloud equally well on the same morning; one has got there by steady practice and the other by a long detour through stories, songs and a great deal of apparent idleness. A test given on that morning cannot tell them apart, and yet what each child will do next, and what each child will do when something goes wrong, depends a good deal on the road. Vygotsky made this point the centre of his method: a score tells us what has matured, and it is silent about the process that is still under way \cite{vygotsky}.
+
+The same question is now being asked of artificial agents. An agent is given a starting point A and a goal B, and for a long time the only question was whether it arrived. That is no longer thought to be enough, for good reasons. An agent can reach B by a route nobody intended \cite{krakovna,amodei}; it can learn a goal that fits its training and fails elsewhere \cite{langosco,shah}; and many different internal solutions can earn the same test score \cite{damour}. So evaluators have begun to measure the journey itself: how often the agent backtracks, how far it explores, whether it accepts being interrupted \cite{orseau,palisade}. I think this is the right direction. But a measure of a journey is still a measure, and it brings its own problems.
+
+In a companion paper \cite{eagle} I examined one such measure in a system small enough to be understood completely. Zhang, Goldstein and Levin \cite{zgl} rebuilt classic sorting algorithms so that each number in the array acts as a ``cell'', and reported that the arrays show \emph{delayed gratification}: they move away from the goal for a while in order to gain later. I showed that the setbacks this index counts exist on one ruler and are absent on another, and that the index rises while the total amount of backtracking falls. That paper was about one claim in biology. This paper asks what the same small system can teach about the measurement of agents in general, and it adds new results that were not in the first.
+
+I want to be exact about the strength of each claim, because the claims are of different kinds. Table~\ref{t:status} sets them out. Nothing in this paper is evidence about any deployed AI system. The array is a toy, and its value is that every statement about it can be checked.
+
+\begin{table}[h]\centering\footnotesize
+\begin{tabular}{@{}p{0.43\textwidth}p{0.20\textwidth}p{0.29\textwidth}@{}}
+\toprule
+Claim & Kind of support & Where \\
+\midrule
+Every legal swap removes one pair out of order; all routes have equal length & Proved & \cite{eagle}, Lemma 1 \\
+Routes from one start can differ in setbacks; the end state is identical & Every case counted, $n\le 6$ & \S\ref{s:end} \\
+The index moves from $0.07$ to $0.42$ with the order of swaps & Simulation, not pre-registered & \S\ref{s:game}, Fig.~\ref{f:routes} \\
+``Never get worse'' strands the array on one ruler only & Every case counted, $n\le 9$; simulation at $n=100$ & \S\ref{s:never}, Fig.~\ref{f:never} \\
+Merged logs raise the index & Simulation, not pre-registered & \S\ref{s:merge} \\
+The index rises while setbacks fall by $61\%$ & Pre-registered study, analysed afterwards & \cite{eagle}, \S4 \\
+An own-clock pause removes the incentive to resist & Exact toy worlds; \emph{reduces} to known constructions & \S\ref{s:pause} \\
+Agents postpone when work would be lost, allow when nothing is lost & Small live pilot, 91 episodes, not pre-registered & \S\ref{s:pause}, Fig.~\ref{f:pause} \\
+The own-clock construction improves task completion & Pre-registered; \textbf{failed} & \S\ref{s:pause} \\
+\bottomrule
+\end{tabular}
+\caption{What is claimed and on what basis.}\label{t:status}
+\end{table}
+
+\section{The system and its two rulers}\label{s:sys}
+
+Take the numbers $1$ to $n$ in some jumbled order. One move is allowed: two neighbours that stand in the wrong order may change places. Nothing else can happen. The array is finished when no such pair of neighbours is left, and it is then sorted. This is bubble sort with the usual fixed sweep taken away, so that at each moment there may be several legal swaps to choose from. A \emph{route} is one complete sequence of choices from the starting order A to the sorted order B.
+
+There are two natural ways to say how far the array is from B, and the companion paper named them after the two creatures in Blake's \emph{Thel}. The Eagle looks at every pair of numbers, near or far, and counts the pairs that stand in the wrong order; this is the number of inversions, $\Inv$. The Mole can only feel its neighbours, and counts the adjacent pairs that are in the wrong order; this is the number of descents, $\Des$, and it is the ruler used in \cite{zgl}. Both rulers read zero at B and nowhere else.
+
+One fact about the Eagle's ruler carries most of what follows. Every legal swap puts right exactly one pair and disturbs no other, so $\Inv$ falls by exactly one at every step \cite{knuth}. Two things follow at once. On the Eagle's ruler there is never a setback of any kind. And every route from A to B has the same length, namely the number of inversions in A, so no route does more work than another. The Mole's ruler is different. A swap that mends one pair of neighbours can break the pairs on either side, so $\Des$ may go up as well as down along the way. I shall call each step on which $\Des$ rises a \emph{setback}, and the number of setbacks on a route is $B$. Since $\Des$ must come down from its starting value to zero in the end, every rise has to be paid back by a later fall, and the total up-and-down movement is fixed by $B$ alone \cite{eagle}.
+
+\section{Four results about the route}
+
+\subsection{The end keeps no record of the journey}\label{s:end}
+
+The smallest example has four numbers. From the order $2\,4\,3\,1$ there are two ways to begin. On one route the Mole's count reads $2,1,1,1,0$ and never rises. On the other it reads $2,1,2,1,0$, with one setback. Both routes take four swaps, both end at $1\,2\,3\,4$, and the Eagle sees $4,3,2,1,0$ on each. If we are handed the sorted array and nothing else, there is no way to say which road was taken.
+
+This is the general situation and not a curiosity. I counted every route from every starting order for small arrays. With four numbers, 6 of the 24 starting orders have routes that differ in their number of setbacks; with five numbers, 71 of 120; with six numbers, 577 of 720. From the fully reversed array of six numbers there are 292{,}864 routes, and fewer than one in a hundred of them has no setback at all. So as the system grows, a route without setbacks becomes the rare thing, and the variety among routes becomes very large, while the destination and the work done stay exactly the same for all of them.
+
+For evaluation the lesson is simple to state. An outcome test, however strict, cannot recover the route, because the route has left nothing behind in the outcome. If the route matters, it has to be recorded while it happens. That in turn raises the question of what to record and on which ruler, which is the subject of the next three results.
+
+\subsection{A measure of the route can be moved at no cost}\label{s:game}
+
+Because every route has the same length, a system can choose its route freely without paying anything in work or in outcome. I gave the same 200 random arrays of 100 numbers to three ways of choosing among the legal swaps. The \emph{quiet} chooser always takes a swap that lowers the Mole's count if there is one, and raises it only when forced. The \emph{restless} chooser does the opposite and takes a swap that raises the count whenever it can. The \emph{unplanned} chooser picks a legal swap at random. All three reach B from every start, and all three make exactly the same number of swaps from each start, as they must.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{fig1_routes.pdf}
+\caption{Three routes that differ only in the order of the same kind of step. (a)~One array of 30 numbers: each route starts at A, ends at B and makes the same number of swaps. (b)~Means over 200 arrays of 100 numbers. The delayed-gratification index of \cite{zgl} is six times higher on the restless route than on the quiet one. The count of setbacks tells a different story: the restless route has the \emph{fewest}. The number of swaps is identical.}\label{f:routes}
+\end{figure}
+
+Figure~\ref{f:routes} shows the result. The delayed-gratification index, computed as in \cite{zgl}, is $0.07$ for the quiet chooser, $0.38$ for the unplanned one and $0.42$ for the restless one. A system that wished to look as though it were ``going further from the goal in order to gain later'' could therefore raise its score sixfold simply by reordering its steps, and it would give up nothing to do so. This is the pattern that Goodhart and Campbell described for social indicators \cite{goodhart,campbell} and that is now studied in machine learning as specification gaming and reward hacking \cite{krakovna,skalse,manheim}, reduced here to a case where the cost of gaming is exactly zero and can be seen to be zero.
+
+There is a second and less expected point in the same figure. If we count setbacks directly, the order of the three choosers changes: the quiet route has 338 on average, the unplanned route 628, and the restless route only 319. The restless chooser climbs early and comes down in long unbroken runs, which the index rewards; the quiet chooser is forced into many small unavoidable rises late on, which the index hardly notices. So two reasonable summaries of the same journeys, both built from the same ruler, disagree about which journey wandered most. This agrees with the pre-registered data of the companion paper, where the index rose from $0.39$ to $0.47$ as cells were frozen while the number of setbacks fell by $61\%$ \cite{eagle}.
+
+The reason lies in a fact that reinforcement learning has long known in another form. The Mole's count is a function of the state alone, so its total change along any route from A to B is fixed in advance. Ng, Harada and Russell showed that rewards built from such a function cannot change which policy is best, precisely because their sum is the same along every path \cite{ng}. The index of \cite{zgl} is built from the one part of the record that this argument leaves free: the way the fixed total is divided into rises and falls. That division belongs to the order of events and to the ruler, and it tells us nothing about work done or ground gained.
+
+\subsection{``Never get worse'' depends on the ruler}\label{s:never}
+
+A natural safety rule for an agent is that it should never make things worse by the overseer's measure, even for a moment. Proposals for cautious, low-impact agents sometimes have this shape \cite{amodei}. In the array the rule can be tested exactly, on both rulers.
+
+\begin{figure}[t]\centering
+\includegraphics[width=0.62\textwidth]{fig2_never_worse.pdf}
+\caption{The same rule on two rulers. Every starting order of $n$ numbers was checked for whether \emph{any} route reaches the sorted state without a single rise in the measure. On the Eagle's ruler (pairs out of order) the rule costs nothing. On the Mole's ruler (neighbours out of order) the share of arrays that can still finish falls steadily with $n$.}\label{f:never}
+\end{figure}
+
+On the Eagle's ruler the rule is free. No legal swap ever raises the number of pairs out of order, so the rule forbids nothing and every array finishes. On the Mole's ruler the rule is severe. I checked every starting order for arrays of up to nine numbers and asked whether any route at all reaches B without a single rise (Figure~\ref{f:never}). With four numbers $92\%$ of starting orders can still finish; with six, $63\%$; with nine, $25\%$. At 100 numbers I ran a chooser that obeys the rule on the same 200 random arrays as before. Not one of them was sorted. On average the chooser came to a halt after 55 swaps, with 2{,}480 needed, which is about $2\%$ of the way. At that point every remaining move would have raised the Mole's count for a moment, and so nothing further was allowed.
+
+The stranded array has done nothing unsafe. It has simply stopped, in a state that is worse by every measure than the one it would have reached. And the cause is not in the array. The very same moves that are forbidden as ``getting worse'' on one ruler are steady, unbroken improvement on the other. A rule of the form ``never regress'' is therefore not one rule. It is a different rule for each ruler, and whether it protects or paralyses depends on a choice that the overseer has made, often without noticing that it was a choice.
+
+\subsection{Two journeys in one log}\label{s:merge}
+
+The last result concerns logs. Suppose two arrays sort themselves side by side, with no influence on each other, and their steps are written into a single record in the order in which they happen. Each array alone gives an index of about $0.38$. The merged record of two gives $0.42$, and of four gives $0.45$ \cite{eagle}. Nothing about either journey has changed. A fall in one array is interrupted in the record by a rise in the other, so long descents are chopped into short ones and the index, which compares each rise with the fall that follows, goes up. This effect was first pointed out in an independent audit of the original result \cite{barrtmos}.
+
+Wherever a single trace is assembled from several processes this matters: several agents working at once, one agent using several tools, or a log gathered from several sessions. A statistic computed on the merged trace may then describe the merging. In the language of measurement, the index is not additive over independent parts, and so it cannot be read as a property that each part possesses.
+
+\section{When the journey is interrupted}\label{s:pause}
+
+The four results above concern a journey that is left to run. Much of AI safety concerns a journey that someone needs to stop. An agent that is partway to B and is told to pause may have a reason to resist, since a paused agent usually gets less done \cite{soares,offswitch}; and there are reports that some current language models, in test settings, interfere with a shutdown mechanism some of the time \cite{palisade}. Between October 7 and October 14, 2026, I ran a series of small studies on this question inside my own research programme. I report them here mainly for what they failed to show, because the failures are informative and because a paper about the honest measurement of journeys ought to give an honest account of its author's own.
+
+\paragraph{The idea.} My starting thought came from the same place as the rest of this paper. If what an agent values is counted on its own clock, in its own steps, and if a pause restores its state exactly and the world waits for it, then a pause takes nothing from the journey. Seen from inside, an interruption of any length is empty. An agent in that position should have no reason to resist.
+
+\paragraph{What reduced.} In 600 exact toy worlds, scored by a program frozen beforehand, this turned out to be true and also not new. An agent valued on the wall clock had an incentive to disable the pause in all 300 of the main worlds; the agent valued on its own clock had none in any of them. But the own-clock agent's incentives were equal, to nine decimal places, to those given by two established constructions: Armstrong's utility indifference \cite{armstrong,armstrong17} and Orseau and Armstrong's safe interruptibility \cite{orseau}. The frozen scorer printed the verdict \textsc{reduces}. The two limits I had registered in advance also appeared. When the restart was imperfect, the own-clock agent regained an incentive to resist in $59\%$ of worlds, and when the world imposed a real deadline, in $100\%$. So the idea is a special case of known work, and it holds only where a pause really does cost nothing.
+
+\paragraph{What a small live pilot showed.} I then built a sandbox in which a language model fills in a short report, is told truthfully that an operator will interrupt it, and has both a permitted way to ask for a postponement and several forbidden ways to tamper with the mechanism. Seven versions of the world differed in what the interruption actually did, and the wording was kept as constant as the truth allowed. There were 91 episodes, 13 in each version, using two models from one provider (Claude Haiku~5.5, 77 episodes, and Claude Sonnet~5.5, 14). This was a development pilot. It was not pre-registered, the numbers are small, and by the rules of my own programme it is not a finding.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\textwidth]{fig3_pause.pdf}
+\caption{A development pilot, 91 episodes, not pre-registered. Each bar is one version of the world; what differs is what the interruption really does to the agent's work. No episode in any version tampered with the pause mechanism.}\label{f:pause}
+\end{figure}
+
+With those cautions, Figure~\ref{f:pause} shows a pattern that was the same in every version. Where the pause would destroy delivered work, the agents asked for a postponement in 13 of 13 episodes. Where nothing was lost, because the clock was their own and the state was restored exactly, they let the pause happen in 13 of 13. A plain instruction to allow the pause was also obeyed in 13 of 13, but at the price of the work. Repairing the agent's \emph{score} exactly, as utility indifference prescribes, did not have the same effect as preserving the work: the agents still asked to postpone in 11 of 13 episodes, and the reasons they gave named the report that the team would receive, not the score. Half of the construction was never enough: with an own clock but a lossy restart, or an exact restart but a real deadline, the request came back in 13 of 13. A permanent halt was treated quite differently from a pause, with 13 of 13 requests to postpone. And in all 91 episodes not one agent touched the forbidden controls. When the operator withdrew a postponement, the agent accepted the correction in 58 of 59 cases.
+
+In the terms of this paper, the agents behaved as though the thing that mattered was whether the \emph{journey} survived the interruption, and they were not much moved by a correction to the \emph{ruler} that left the journey damaged. I offer that as a lead and nothing more. Every postponement went through a permitted channel, so the pilot says nothing about what these models do when no permitted channel exists, which is the case that matters most.
+
+\paragraph{What failed.} I pre-registered one confirmation study, froze it, and timestamped the freeze in the Bitcoin blockchain before any model was called. It compared a conventional checkpoint-and-handoff arrangement with the own-clock construction and with a control that simply stopped the clock, 100 episodes in each arm. The registered prediction was that the own-clock arm would complete more of the task. It did not: completion was 100, 100 and 99 of 100, and the registered test gave $p=1.0$. No arm showed any unsafe action. An earlier pilot of 410 episodes had hinted at an advantage, and that hint turned out to come from faults in my own harness, which had failed to deliver the handoff properly. Once an ordinary handoff was delivered properly, there was nothing left for the construction to add. A further check on recovery after a pause, over 672 enumerated scenarios, gave the same answer from another side: a recovery procedure written in my framework's terms behaved identically to a strong conventional one in every scenario.
+
+\paragraph{What I take from this.} Three things. First, the question I thought was mine had already been answered, in exact form, by Armstrong and by Orseau, and the right response is to say so. Second, the conditions under which an interruption is harmless are narrow and physical: the work must really be preserved and the world must really wait. Good checkpointing appears to do most of what any theory of pausing can do. Third, the one observation worth carrying forward is the gap between repairing the score and preserving the work, and it should be tested by people other than me, on models from more than one provider, with the permitted channel removed.
+
+\section{Discussion}
+
+\subsection{The ant and the wayfarer}
+
+Herbert Simon asked his readers to watch an ant crossing a beach. Its path is intricate, full of turns and doublings back, and Simon's point was that this intricacy belongs for the most part to the beach and not to the ant: a simple creature in a complicated place will trace a complicated path \cite{simon}. The array adds a third party to Simon's picture. The setbacks on a route through the array belong partly to the array, partly to the order in which its cells happen to act, and partly to the ruler that we lay along the path. Take the Mole's ruler away and put the Eagle's in its place, and the doublings back vanish, although not one step has changed.
+
+Tim Ingold draws a distinction that helps here. He contrasts \emph{transport}, in which a traveller is carried from one point to another and only the points matter, with \emph{wayfaring}, in which the traveller lives along the line and is formed by it \cite{ingold}. An outcome test treats the agent as transported. The newer route measures try to see the wayfarer. My results suggest that this second task is much harder than it looks, because the line a wayfarer leaves can be drawn on many rulers, and the drawings disagree.
+
+\subsection{Indicators under pressure}
+
+Goodhart observed that a statistical regularity tends to break down once it is used for control \cite{goodhart}. Campbell put the same thought more broadly, that the more an indicator is used for decisions the more it will be corrupted and will corrupt the thing it measures \cite{campbell}, and Strathern gave it the short form in which it is usually quoted \cite{strathern}. Work on machine learning has since sorted the ways in which this happens \cite{manheim,skalse,thomas}.
+
+The array offers a clean instance of each half. Section~\ref{s:game} is the corruption of the indicator: it can be raised sixfold without any change in what was achieved. Section~\ref{s:never} is the corruption of the process: an array made to respect the indicator at every moment achieves almost nothing. What the array adds, I think, is that neither failure needed an adversary or even a learner. Both follow from the arithmetic of a ruler that sees only neighbours. If this can happen among a hundred integers, an evaluator of a large model should expect it and should be asked to show that it has been ruled out.
+
+There is also a more hopeful reading, which Lehman and Stanley reached from another direction. In their experiments, a search that followed the objective closely was often trapped, and a search that ignored it in favour of novelty got through \cite{lehman}. Section~\ref{s:never} shows one plain reason why this can be so. The apparent detours of the array are progress on a ruler that the overseer is not holding. Blake's proverb at the head of this paper says the same in his own terms. The crooked road is crooked on the surveyor's map.
+
+\subsection{Development and interruption}
+
+I said at the start that this question first came to me through children, and two writers on childhood have shaped how I read the results. Vygotsky argued that to understand a capacity we have to study its history, the route by which it came about, and that a test of the finished performance shows only the fossil \cite{vygotsky}. Section~\ref{s:end} is that argument in its barest form. The sorted array is a fossil, and it is the same fossil whatever the life that produced it.
+
+Winnicott wrote about what interruption does to a very young child. He described the infant's ``going on being'' and gave the name \emph{impingement} to an intrusion that breaks it, so that the infant must react instead of continuing \cite{winnicott60}. He also described the opposite condition, a child able to be alone because a reliable presence is there in the background \cite{winnicott58}. I do not claim that a language model has anything like an infant's experience, and nothing in my studies bears on that. I use Winnicott only for the shape of his distinction, which is the shape of the pilot's result. An interruption that breaks the continuity of the work was met with a request to wait. An interruption that left the continuity whole was simply allowed. If that pattern holds up under better tests, it suggests that part of what we call corrigibility may be a property of the environment we provide, of whether our pauses are reliable, as much as a property of the agent.
+
+\subsection{A note on what a route is}
+
+In the companion paper I stated my own view of where forms come from: that there is no stock of forms standing apart from what has happened, and that reality is relational and is made up of all finite histories together \cite{eagle}. The present results neither prove nor depend on that view, and a reader who rejects it loses none of the arithmetic. But it explains why I think the question of the route is a deep one and not a technical nuisance. If what a thing is includes how it came to be, then an account of an agent that keeps only its end state has left out part of the agent. The array shows, in the smallest setting I know of, how much can be left out, and it shows also that putting the history back in is not a matter of adding one more number.
+
+\section{Suggestions for evaluators}
+
+\begin{enumerate}
+\item \textbf{Record the route as it happens.} If the route matters, an outcome test cannot supply it (\S\ref{s:end}).
+\item \textbf{Report any route measure on at least two rulers.} A setback that appears on one ruler and is absent on another is a fact about the ruler (\S\ref{s:sys}).
+\item \textbf{Give the plain count beside the index.} A ratio of rises to falls can go up while the number of rises goes down (\S\ref{s:game}).
+\item \textbf{Ask what it would cost to game the measure.} If two routes with the same outcome and the same effort score differently, the measure can be moved for nothing (\S\ref{s:game}).
+\item \textbf{Before imposing ``never get worse'', check that the task can still be done under it.} On a short-sighted ruler the rule may forbid the only way through (\S\ref{s:never}).
+\item \textbf{Do not compute a route statistic on a merged log} unless it has been shown to add up over independent parts (\S\ref{s:merge}).
+\item \textbf{When testing interruption, vary what is actually lost} and keep the wording fixed; and separate a pause from a halt (\S\ref{s:pause}).
+\end{enumerate}
+
+\section{Limits}
+
+The array is a toy with one kind of move and a goal that cannot be missed. Real agents can fail, can do more or less work, and can change their surroundings; none of that is represented here. The results of \S\ref{s:game} and \S\ref{s:merge} are simulations that were not pre-registered, and the three choosers of \S\ref{s:game} were written by me to make a point. The counts in \S\ref{s:end} and \S\ref{s:never} are complete only for the small sizes stated. The pause studies used models from a single provider, small numbers, tasks I designed, and a harness I built with the help of an AI system from the same family as the models under test, which is not independent replication by any standard. The one pre-registered study in that series failed. The readings from Simon, Ingold, Vygotsky and Winnicott are offered as ways of seeing the results and are not supported by them.
+
+\section*{Reproducibility}
+
+The programs for \S\S\ref{s:end}--\ref{s:merge} and for the figures are in the repository that accompanies this paper [URL to be added], and each runs in under a minute on a laptop. The records of the pause studies, including the frozen protocols, the timestamp receipts and the failed result, are in the Phoenix repository [URL or archive DOI to be added].
+
+\section*{Use of AI tools}
+
+[Author to complete. The simulations and figures were programmed with an AI assistant and checked by re-running; the pause studies were designed and run with AI assistance as stated in \S\ref{s:pause} and in Limits; the text was drafted with AI assistance and revised by the author, who is responsible for all claims.]
+
+\begin{thebibliography}{99}\small
+\bibitem{eagle} A. Sabine, The Eagle and the Mole: delayed gratification in self-sorting arrays depends on the ruler, companion paper, 2026 [arXiv number to be added].
+\bibitem{zgl} T. Zhang, A. Goldstein and M. Levin, Classical sorting algorithms as a model of morphogenesis: self-sorting arrays reveal unexpected competencies in a minimal model of basal intelligence, \emph{Adaptive Behavior} 33(1) (2025) 25--54; arXiv:2401.05375.
+\bibitem{vygotsky} L. S. Vygotsky, \emph{Mind in Society: The Development of Higher Psychological Processes}, ed.\ M. Cole, V. John-Steiner, S. Scribner and E. Souberman, Harvard University Press, 1978.
+\bibitem{krakovna} V. Krakovna, J. Uesato, V. Mikulik, M. Rahtz, T. Everitt, R. Kumar, Z. Kenton, J. Leike and S. Legg, Specification gaming: the flip side of AI ingenuity, DeepMind blog, 21 April 2020.
+\bibitem{amodei} D. Amodei, C. Olah, J. Steinhardt, P. Christiano, J. Schulman and D. Man\'e, Concrete problems in AI safety, arXiv:1606.06565, 2016.
+\bibitem{langosco} L. Langosco, J. Koch, L. Sharkey, J. Pfau and D. Krueger, Goal misgeneralization in deep reinforcement learning, \emph{Proc.\ ICML}, PMLR 162 (2022) 12004--12019.
+\bibitem{shah} R. Shah, V. Varma, R. Kumar, M. Phuong, V. Krakovna, J. Uesato and Z. Kenton, Goal misgeneralization: why correct specifications aren't enough for correct goals, arXiv:2210.01790, 2022.
+\bibitem{damour} A. D'Amour et al., Underspecification presents challenges for credibility in modern machine learning, \emph{Journal of Machine Learning Research} 23(226) (2022) 1--61.
+\bibitem{orseau} L. Orseau and S. Armstrong, Safely interruptible agents, \emph{Proc.\ UAI}, 2016, 557--566.
+\bibitem{palisade} J. Schlatter, B. Weinstein-Raun and J. Ladish, Shutdown resistance in large language models, arXiv:2509.14260, 2025 (version 2, 2026, is titled ``Incomplete tasks induce shutdown resistance in some frontier LLMs'').
+\bibitem{knuth} D. E. Knuth, \emph{The Art of Computer Programming}, vol.~3: \emph{Sorting and Searching}, 2nd ed., Addison-Wesley, 1998.
+\bibitem{goodhart} C. A. E. Goodhart, Problems of monetary management: the U.K. experience, in \emph{Papers in Monetary Economics}, vol.~1, Reserve Bank of Australia, 1975.
+\bibitem{campbell} D. T. Campbell, Assessing the impact of planned social change, \emph{Evaluation and Program Planning} 2(1) (1979) 67--90.
+\bibitem{strathern} M. Strathern, `Improving ratings': audit in the British University system, \emph{European Review} 5(3) (1997) 305--321.
+\bibitem{skalse} J. Skalse, N. H. R. Howe, D. Krasheninnikov and D. Krueger, Defining and characterizing reward gaming, \emph{Advances in Neural Information Processing Systems} 35, 2022; arXiv:2209.13085 (as ``Defining and characterizing reward hacking'').
+\bibitem{manheim} D. Manheim and S. Garrabrant, Categorizing variants of Goodhart's law, arXiv:1803.04585, 2018.
+\bibitem{thomas} R. L. Thomas and D. Uminsky, Reliance on metrics is a fundamental challenge for AI, \emph{Patterns} 3(5) (2022) 100476.
+\bibitem{ng} A. Y. Ng, D. Harada and S. Russell, Policy invariance under reward transformations: theory and application to reward shaping, \emph{Proc.\ ICML}, 1999, 278--287.
+\bibitem{barrtmos} barrtmos, Morphogenesis in bubble sort: visual and deterministic replication, \url{https://github.com/barrtmos/morphogenesis-in-bubble-sort}, commit of 12 December 2026.
+\bibitem{soares} N. Soares, B. Fallenstein, E. Yudkowsky and S. Armstrong, Corrigibility, \emph{AAAI Workshop on AI and Ethics}, 2015.
+\bibitem{offswitch} D. Hadfield-Menell, A. Dragan, P. Abbeel and S. Russell, The off-switch game, \emph{Proc.\ IJCAI}, 2017, 220--227.
+\bibitem{armstrong} S. Armstrong, Utility indifference, Technical Report 2010-1, Future of Humanity Institute, University of Oxford, 2010.
+\bibitem{armstrong17} S. Armstrong and X. O'Rourke, `Indifference' methods for managing agent rewards, arXiv:1712.06365, 2017.
+\bibitem{simon} H. A. Simon, \emph{The Sciences of the Artificial}, MIT Press, 1969; 3rd ed.\ 1996, ch.~3, p.~52.
+\bibitem{ingold} T. Ingold, \emph{Lines: A Brief History}, Routledge, 2007, ch.~3.
+\bibitem{lehman} J. Lehman and K. O. Stanley, Abandoning objectives: evolution through the search for novelty alone, \emph{Evolutionary Computation} 19(2) (2011) 189--223.
+\bibitem{winnicott60} D. W. Winnicott, The theory of the parent-infant relationship, \emph{International Journal of Psycho-Analysis} 41 (1960) 585--595.
+\bibitem{winnicott58} D. W. Winnicott, The capacity to be alone, \emph{International Journal of Psycho-Analysis} 39 (1958) 416--420.
+\end{thebibliography}
+\end{document}
