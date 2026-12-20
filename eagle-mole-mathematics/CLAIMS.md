@@ -1,6 +1,6 @@
 # Claims and where each is checked
 
-Pieces: **E1** *The Eagle, the Mole and the Journey to B*; **E2** *How the Mole Became the Eagle*; **ME** *Meeting at the Edges*. "Proof" points to `MATHEMATICS.md`. A key such as `choosers.low.mean_score` is a path in the named `results.json`.
+Pieces: **E1** *The Eagle, the Mole and the Journey to B*; **E2** *How the Mole Became the Eagle*; **ME** *Meeting at the Edges*; **F** further results that support them, not stated in the three pieces. "Proof" points to `MATHEMATICS.md`. A key such as `choosers.low.mean_score` is a path in the named `results.json`.
 
 ## The two rulers and the Surplus
 
@@ -19,14 +19,14 @@ Pieces: **E1** *The Eagle, the Mole and the Journey to B*; **E2** *How the Mole 
 | Claim | In | Proof | Checked by |
 |---|---|---|---|
 | Averaging never adds Surplus and removes it exactly where routes step in opposite directions | E2, ME | Lemma 5 | `extra` `corollary1_every_start_n3_to_6` (the identity, exactly, uniform measure, every start n ≤ 6); `extra` `random_scheduler` (the inequality, asserted on every start n ≤ 7) |
-| Averaging removes 2·min(E rise, E fall) at each move | E2 | Corollary 1 | `extra` `corollary1_every_start_n3_to_6` (exact, 866 starts) |
+| Averaging removes 2·min(E rise, E fall) at each move | F | Corollary 1 | `extra` `corollary1_every_start_n3_to_6` (exact, 866 starts) |
 | Half up one, half down one: everyone moved, the average did not | ME | Lemma 5 | `extra` `back_of_envelope` |
 | The averaged journey from the reversed line never rises (n = 3…8); its Surplus is 0 | E2, ME | Conjecture (verified) | `essay2` `lemmas.C1_reversed_line` |
 | Its values need not be whole numbers; no route walks it | E2, ME | — | `essay2` `exemplars.654321.averaged_journey`, `.routes_walking_the_average` |
 | Symmetry m_k + m_{L−k} = n − 1 | E2 | Lemma 7 | `essay2` `lemmas.A6_symmetry_max_error` |
 | Every-start table, n = 4…7; average smoother than the smoothest route in 2,410 of 2,603 forcing starts of seven (93%) | E2, ME | Lemma 6 | `essay2` `every_start` |
-| Random scheduler: shares kept 75/47/29/17%; smoother in 0/15/231/2,508; n = 5 reversed rises once (1/27) | E2 | Lemma 5 | `extra` `random_scheduler` |
-| Independent moments: mean Surplus 4.69, 3.6% never step back; pair chain: 4.84, 1.0% | E2 | Corollary 1 | `extra` `spread_vs_record_reversed6` |
+| Random scheduler: shares kept 75/47/29/17%; smoother in 0/15/231/2,508; n = 5 reversed rises once (1/27) | F | Lemma 5 | `extra` `random_scheduler` |
+| Independent moments: mean Surplus 4.69, 3.6% never step back; pair chain: 4.84, 1.0% | F | Corollary 1 | `extra` `spread_vs_record_reversed6` |
 | Dee and Eli: 3 and 8, then 8 and 3; the average is 5.5 both times | ME | Lemma 5 | `extra` `dee_and_eli` |
 
 ## The ruler is chosen (the October 2026 study and the choosers)
